@@ -1,3 +1,4 @@
+
 import path from "path";
 import { existsSync } from "fs";
 import { fileURLToPath } from "url";
@@ -6,16 +7,16 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // Set the entrypoint to main.jsx by default, but main.tsx if using TypeScript.
-let entry = "./chat485/js/main.jsx";
-if (existsSync("./chat485/js/main.tsx")) {
-  entry = "./chat485/js/main.tsx";
+let entry = "./substitute_handoff/js/main.jsx";
+if (existsSync("./substitute_handoff/js/main.tsx")) {
+  entry = "./substitute_handoff/js/main.tsx";
 }
 
 export default {
   mode: "development",
   entry,
   output: {
-    path: path.join(__dirname, "/chat485/static/js/"),
+    path: path.join(__dirname, "/substitute_handoff/static/js/"),
     filename: "bundle.js",
   },
   devtool: "source-map",

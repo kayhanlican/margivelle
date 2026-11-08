@@ -1,0 +1,11 @@
+#!/bin/bash
+set -Eeuo pipefail
+set -x
+
+npx eslint substitute_handoff/js
+npx prettier --check substitute_handoff/js
+
+ruff check substitute_handoff
+ruff format --check substitute_handoff
+
+npx start-server-and-test --expect 200 './bin/substitute_handoffrun' http://127.0.0.1:8000 'npx cypress run'

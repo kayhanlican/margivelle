@@ -1,10 +1,10 @@
 {
-  "name": "chat485",
+  "name": "substitute-handoff",
   "version": "1.0.0",
-  "description": "chat485 front end",
-  "main": "chat485/js/main.jsx",
+  "description": "Substitute Handoff frontend",
+  "main": "substitute_handoff/js/main.jsx",
   "type": "module",
-  "author": "awdeorio",
+  "author": "Can Kayhanli",
   "license": "MIT",
   "repository": {},
   "allowScripts": {

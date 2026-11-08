@@ -1,0 +1,19 @@
+#!/bin/bash
+set -Eeuo pipefail
+
+# Make sure database exists
+if [ ! -e var/substitute_handoff.sqlite3 ]; then
+  echo "Error: can't find database var/substitute_handoff.sqlite3"
+  echo "Try: ./bin/substitute_handoffdb create"
+  exit 1
+fi
+
+set -x
+
+# Kill all background processes in this process group on exit
+trap "trap - SIGTERM && kill -- -$$" SIGINT SIGTERM EXIT
+
+# Compile in the background
+npx webpack --watch &
+
+flask --app substitute_handoff --debug run --host 0.0.0.0 --port 8000
