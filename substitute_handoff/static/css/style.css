@@ -1,5 +1,7 @@
 @import url("./global.css");
 @import url("./landing.css");
 @import url("./auth.css");
-@import url("./signup.css");
 @import url("./header.css");
+@import url("./substitute-dashboard.css");
+@import url("./teacher-dashboard.css");
+@import url("./admin-dashboard.css");

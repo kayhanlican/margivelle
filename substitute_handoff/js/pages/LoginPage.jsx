@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import SiteHeader from "../components/SiteHeader.jsx";
 import AccountOptions from "../components/AccountOptions.jsx";
 import {
@@ -13,14 +14,59 @@ import {
 } from "lucide-react";
 
 export default function LoginPage() {
+  const navigate = useNavigate();
+
   const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  function handleSubmit(event) {
+  const [form, setForm] = useState({
+    email: "",
+    password: "",
+  });
+
+  function handleChange(event) {
+    const { name, value } = event.target;
+
+    setForm((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+
+    setMessage("");
+  }
+
+  async function handleSubmit(event) {
     event.preventDefault();
 
-    // TODO: Connect to the Flask authentication API.
-    setMessage("Authentication is not connected yet.");
+    setLoading(true);
+    setMessage("");
+
+    try {
+      const response = await fetch("/api/v1/accounts/sessions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: form.email,
+          password: form.password,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setMessage(data.message || "Invalid email or password.");
+        return;
+      }
+
+      navigate("/dashboard", { replace: true });
+    } catch {
+      setMessage("Unable to connect to the server. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -85,6 +131,8 @@ export default function LoginPage() {
                     type="email"
                     placeholder="Enter your email address"
                     autoComplete="username"
+                    value={form.email}
+                    onChange={handleChange}
                     required
                   />
                 </div>
@@ -117,6 +165,8 @@ export default function LoginPage() {
                     type={showPassword ? "text" : "password"}
                     placeholder="Enter your password"
                     autoComplete="current-password"
+                    value={form.password}
+                    onChange={handleChange}
                     required
                   />
 
@@ -142,9 +192,9 @@ export default function LoginPage() {
               )}
 
               {/* Submit */}
-              <button type="submit" className="login-submit">
+              <button type="submit" className="login-submit" disabled={loading}>
                 <LogIn size={22} />
-                Log In
+                {loading ? "Logging In..." : "Log In"}
               </button>
             </form>
 

@@ -21,6 +21,7 @@ export default function SubstituteSignup() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -33,7 +34,7 @@ export default function SubstituteSignup() {
     setError("");
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
     if (form.password.length < 8) {
@@ -46,8 +47,36 @@ export default function SubstituteSignup() {
       return;
     }
 
-    // TODO: Connect to Flask signup API.
-    setError("Account registration is not connected yet.");
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/v1/accounts", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          fullname: form.fullname,
+          email: form.email,
+          password: form.password,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.message);
+        return;
+      }
+
+      // Flask creates the session and sets the cookie.
+      window.location.href = "/dashboard";
+    } catch {
+      setError("Unable to connect to the server. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -220,8 +249,12 @@ export default function SubstituteSignup() {
               )}
 
               {/* Submit */}
-              <button type="submit" className="signup-submit">
-                Create Account
+              <button
+                type="submit"
+                className="signup-submit"
+                disabled={loading}
+              >
+                {loading ? "Creating Account..." : "Create Account"}
                 <ArrowRight size={18} />
               </button>
             </form>
