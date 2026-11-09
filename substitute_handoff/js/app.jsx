@@ -5,6 +5,7 @@ import LoginPage from "./pages/LoginPage";
 import RequestAccessPage from "./pages/RequestAccessPage";
 import SubstituteSignup from "./pages/SubstituteSignup";
 import DashboardRouter from "./pages/DashboardRouter";
+import ClassroomPage from "./pages/ClassroomPage";
 
 export default function App() {
   return (
@@ -15,6 +16,7 @@ export default function App() {
         <Route path="/signup" element={<SubstituteSignup />} />
         <Route path="/request-account" element={<RequestAccessPage />} />
         <Route path="/dashboard" element={<DashboardRouter />} />
+        <Route path="/classes/:classUuid" element={<ClassroomPage />} />
       </Routes>
     </BrowserRouter>
   );

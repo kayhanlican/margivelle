@@ -1,0 +1,1106 @@
+/* ==========================================
+   CLASSROOM PAGE
+   ========================================== */
+
+.classroom-page {
+    min-height: 100vh;
+    background: #f6f8fc;
+    color: #17253d;
+    font-family: inherit;
+}
+
+.classroom-page * {
+    box-sizing: border-box;
+}
+
+/* ==========================================
+   HEADER
+   ========================================== */
+
+.classroom-header {
+    background: #ffffff;
+    border-bottom: 1px solid #e5eaf2;
+}
+
+.classroom-header-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 18px 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.classroom-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    border: 0;
+    background: transparent;
+    color: #475569;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.classroom-back:hover {
+    color: #2563eb;
+}
+
+.classroom-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 750;
+    color: #17253d;
+}
+
+.classroom-brand svg {
+    color: #2563eb;
+}
+
+/* ==========================================
+   MAIN CONTENT
+   ========================================== */
+
+.classroom-main {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 36px 32px 80px;
+}
+
+/* ==========================================
+   CLASSROOM HERO
+   ========================================== */
+
+.classroom-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 30px;
+}
+
+.classroom-eyebrow {
+    display: block;
+    margin-bottom: 12px;
+    color: #2563eb;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+}
+
+.classroom-hero h1 {
+    margin: 0 0 16px;
+    font-size: clamp(30px, 4vw, 42px);
+    letter-spacing: -1.2px;
+    line-height: 1.2;
+}
+
+.classroom-hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.classroom-hero-meta span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.classroom-hero-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.classroom-permission-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: #edf5ff;
+    color: #1d4ed8;
+    border-radius: 8px;
+    padding: 10px 13px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.classroom-refresh-button,
+.classroom-primary-button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 15px;
+    border: 1px solid #dce3ed;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #334155;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.classroom-refresh-button:hover {
+    background: #f1f5f9;
+}
+
+.classroom-primary-button {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+}
+
+.classroom-primary-button:hover {
+    background: #1d4ed8;
+}
+
+/* ==========================================
+   STATISTICS
+   ========================================== */
+
+.classroom-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 30px;
+}
+
+.classroom-stat-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #e5eaf2;
+    border-radius: 14px;
+}
+
+.classroom-stat-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    margin-bottom: 18px;
+    border-radius: 12px;
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.classroom-stat-card>span {
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.classroom-stat-card>strong {
+    margin-top: 6px;
+    font-size: 30px;
+    font-weight: 800;
+}
+
+/* ==========================================
+   NAVIGATION TABS
+   ========================================== */
+
+.classroom-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    border-bottom: 1px solid #dce3ed;
+    margin-bottom: 30px;
+}
+
+.classroom-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 15px 18px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: #64748b;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 650;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.classroom-tab:hover {
+    color: #2563eb;
+}
+
+.classroom-tab-active {
+    color: #2563eb;
+    border-bottom-color: #2563eb;
+}
+
+/* ==========================================
+   SECTION HEADINGS
+   ========================================== */
+
+.classroom-section-heading {
+    margin-bottom: 24px;
+}
+
+.classroom-section-heading h2 {
+    margin: 0 0 7px;
+    font-size: 23px;
+    letter-spacing: -0.5px;
+}
+
+.classroom-section-heading p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+/* ==========================================
+   OVERVIEW CARDS
+   ========================================== */
+
+.classroom-overview-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.classroom-overview-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    padding: 26px;
+    background: #ffffff;
+    border: 1px solid #e5eaf2;
+    border-radius: 14px;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    transition:
+        border-color 0.15s,
+        transform 0.15s;
+}
+
+.classroom-overview-card:hover {
+    border-color: #93b4f8;
+    transform: translateY(-2px);
+}
+
+.classroom-overview-card>svg {
+    color: #2563eb;
+    margin-bottom: 18px;
+}
+
+.classroom-overview-card h3 {
+    margin: 0 0 9px;
+    font-size: 18px;
+}
+
+.classroom-overview-card p {
+    margin: 0 0 22px;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.classroom-overview-card>span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+    color: #2563eb;
+    font-size: 13px;
+    font-weight: 750;
+}
+
+/* ==========================================
+   LESSON PLANS AND CLASSROOM NOTES
+   ========================================== */
+
+.classroom-content-list {
+    display: grid;
+    gap: 16px;
+}
+
+.classroom-content-card {
+    background: #ffffff;
+    border: 1px solid #e5eaf2;
+    border-radius: 14px;
+    padding: 26px;
+}
+
+.classroom-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.classroom-card-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.classroom-date {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.classroom-content-card h3 {
+    margin: 0 0 12px;
+    font-size: 18px;
+}
+
+.classroom-card-body {
+    margin: 0;
+    color: #475569;
+    font-size: 14px;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* ==========================================
+   STUDENT ROSTER
+   ========================================== */
+
+.classroom-roster {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.classroom-student-row {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 16px;
+    background: #ffffff;
+    border: 1px solid #e5eaf2;
+    border-radius: 11px;
+}
+
+.classroom-student-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.classroom-student-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.classroom-student-info strong {
+    font-size: 14px;
+}
+
+.classroom-student-info span {
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.classroom-student-number {
+    margin-left: auto;
+    color: #94a3b8;
+    font-size: 13px;
+}
+
+/* ==========================================
+   SEATING CHARTS
+   ========================================== */
+
+.classroom-seating-container {
+    padding: 26px;
+    border: 1px solid #e5eaf2;
+    border-radius: 14px;
+    background: #ffffff;
+}
+
+.classroom-chart-selector {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin-bottom: 28px;
+}
+
+.classroom-chart-selector label {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.classroom-chart-selector select {
+    width: 100%;
+    max-width: 340px;
+    padding: 11px 13px;
+    border: 1px solid #dce3ed;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #334155;
+    font: inherit;
+    font-size: 14px;
+}
+
+.classroom-chart-title {
+    margin: 0 0 24px;
+    font-size: 18px;
+}
+
+.classroom-seating-scroll {
+    overflow-x: auto;
+    padding-bottom: 10px;
+}
+
+.classroom-seating-grid {
+    display: grid;
+    gap: 12px;
+    min-width: max-content;
+}
+
+.classroom-seat {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 9px;
+    min-height: 90px;
+    padding: 12px;
+    border: 1px solid #c7d9f9;
+    border-radius: 9px;
+    background: #eff6ff;
+    color: #1e40af;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.classroom-seat-empty {
+    background: #f8fafc;
+    border: 1px dashed #dce3ed;
+    color: #94a3b8;
+    font-weight: 500;
+}
+
+.classroom-board {
+    width: 65%;
+    min-width: 220px;
+    margin: 35px auto 0;
+    padding: 12px;
+    border-radius: 7px;
+    background: #e2e8f0;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-align: center;
+}
+
+/* ==========================================
+   EMPTY AND LOADING STATES
+   ========================================== */
+
+.classroom-empty,
+.classroom-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 75px 24px;
+    border: 1px solid #e5eaf2;
+    border-radius: 14px;
+    background: #ffffff;
+}
+
+.classroom-empty>svg,
+.classroom-loading>svg {
+    color: #94a3b8;
+    margin-bottom: 18px;
+}
+
+.classroom-empty h3,
+.classroom-loading h2 {
+    margin: 0 0 9px;
+    font-size: 19px;
+}
+
+.classroom-empty p,
+.classroom-loading p {
+    margin: 0 0 20px;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.classroom-loading {
+    max-width: 650px;
+    margin: 100px auto;
+}
+
+.classroom-spin {
+    animation: classroom-rotate 1s linear infinite;
+}
+
+@keyframes classroom-rotate {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ==========================================
+   RESPONSIVE DESIGN
+   ========================================== */
+
+@media (max-width: 900px) {
+    .classroom-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .classroom-hero {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+@media (max-width: 600px) {
+    .classroom-header-inner {
+        padding: 16px 20px;
+    }
+
+    .classroom-brand span {
+        display: none;
+    }
+
+    .classroom-main {
+        padding: 26px 18px 60px;
+    }
+
+    .classroom-stats {
+        gap: 10px;
+    }
+
+    .classroom-stat-card {
+        padding: 17px;
+    }
+
+    .classroom-overview-grid,
+    .classroom-roster {
+        grid-template-columns: 1fr;
+    }
+
+    .classroom-tab {
+        padding: 13px;
+        font-size: 12px;
+    }
+
+    .classroom-content-card,
+    .classroom-seating-container {
+        padding: 18px;
+    }
+}
+
+/* ==========================================
+   CLASSROOM EDITING CONTROLS AND MODALS
+   ========================================== */
+
+.classroom-heading-with-actions,
+.classroom-chart-title-row,
+.classroom-inline-actions,
+.classroom-editor-seats-heading,
+.classroom-modal-header,
+.classroom-modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.classroom-heading-with-actions,
+.classroom-chart-title-row {
+    flex-wrap: wrap;
+}
+
+.classroom-inline-actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    margin-top: 14px;
+}
+
+.classroom-student-row .classroom-inline-actions {
+    margin: 0 8px 0 auto;
+}
+
+.classroom-primary-button,
+.classroom-secondary-button,
+.classroom-action-button,
+.classroom-danger-button,
+.classroom-icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    cursor: pointer;
+}
+
+.classroom-secondary-button,
+.classroom-action-button,
+.classroom-danger-button {
+    border: 1px solid #d6dce5;
+    border-radius: 8px;
+    background: #fff;
+    color: #263449;
+    padding: 9px 13px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.classroom-danger-button,
+.classroom-icon-danger {
+    color: #b42318;
+}
+
+.classroom-danger-button:hover,
+.classroom-icon-danger:hover {
+    background: #fff1f0;
+}
+
+/* ==========================================
+   EDITOR MODAL
+   ========================================== */
+
+.classroom-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    background: rgb(15 23 42 / 65%);
+}
+
+.classroom-modal {
+    width: min(100%, 660px);
+    max-height: min(90vh, 900px);
+    overflow-y: auto;
+    border-radius: 16px;
+    background: #fff;
+    padding: 24px;
+    box-shadow: 0 24px 80px rgb(0 0 0 / 20%);
+}
+
+.classroom-modal-header {
+    margin-bottom: 20px;
+}
+
+.classroom-modal-header h2,
+.classroom-editor-seats-heading h3 {
+    margin: 0;
+}
+
+.classroom-icon-button {
+    flex: 0 0 auto;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    padding: 8px;
+}
+
+.classroom-editor-form {
+    display: flex;
+    flex-direction: column;
+    gap: 17px;
+}
+
+.classroom-editor-form label {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.classroom-editor-form input,
+.classroom-editor-form select,
+.classroom-editor-form textarea {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    color: #182438;
+    padding: 10px 12px;
+    font: inherit;
+    font-weight: 400;
+}
+
+.classroom-editor-form textarea {
+    resize: vertical;
+}
+
+.classroom-editor-form input:focus,
+.classroom-editor-form select:focus,
+.classroom-editor-form textarea:focus {
+    outline: 2px solid #93b5e7;
+    outline-offset: 1px;
+}
+
+.classroom-form-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+
+.classroom-editor-seats-heading {
+    margin-top: 5px;
+    flex-wrap: wrap;
+}
+
+.classroom-seat-editor-row {
+    display: grid;
+    grid-template-columns:
+        minmax(0, 2fr) minmax(75px, 1fr) minmax(75px, 1fr) auto;
+    align-items: end;
+    gap: 10px;
+}
+
+.classroom-editor-hint {
+    margin: 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.classroom-form-error {
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: #991b1b;
+    background: #fff1f2;
+    font-size: 14px;
+}
+
+.classroom-modal-actions {
+    justify-content: flex-end;
+    border-top: 1px solid #e5e7eb;
+    padding-top: 18px;
+    margin-top: 4px;
+}
+
+.classroom-modal button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+@media (max-width: 560px) {
+    .classroom-modal {
+        padding: 16px;
+    }
+
+    .classroom-form-columns {
+        grid-template-columns: 1fr;
+    }
+
+    .classroom-seat-editor-row {
+        grid-template-columns: minmax(0, 1fr) 75px 75px;
+    }
+
+    .classroom-seat-editor-row>button {
+        grid-column: 3;
+        justify-self: end;
+    }
+}
+
+/* ==========================================
+   CUSTOM DELETE CONFIRMATION DIALOG
+   ========================================== */
+
+.classroom-confirm-modal {
+    width: min(100%, 440px);
+    padding: 28px;
+}
+
+.classroom-confirm-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 18px;
+    border-radius: 12px;
+    background: #fff1f2;
+    color: #b42318;
+}
+
+.classroom-confirm-modal h2 {
+    margin: 0 0 10px;
+    font-size: 22px;
+    letter-spacing: -0.4px;
+}
+
+.classroom-confirm-modal>p:not(.classroom-form-error) {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+
+.classroom-confirm-actions {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 26px;
+}
+
+.classroom-confirm-delete-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border: 1px solid #dc2626;
+    border-radius: 8px;
+    background: #dc2626;
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.classroom-confirm-delete-button:hover:not(:disabled) {
+    background: #b91c1c;
+}
+
+.classroom-confirm-delete-button:disabled,
+.classroom-confirm-actions .classroom-secondary-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* ==========================================
+   VISUAL SEATING CHART EDITOR
+   ========================================== */
+
+.classroom-chart-editor-modal {
+    width: min(100%, 960px);
+}
+
+.classroom-chart-editor-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 6px;
+}
+
+.classroom-chart-editor-heading h3 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.classroom-chart-editor-heading span {
+    color: #64748b;
+    font-size: 13px;
+}
+
+.classroom-chart-editor-scroll {
+    border: 1px solid #e5eaf2;
+    border-radius: 12px;
+    padding: 20px;
+    background: #f8fafc;
+}
+
+.classroom-editable-seat {
+    width: 100%;
+    min-width: 110px;
+    min-height: 100px;
+    font: inherit;
+    cursor: pointer;
+    transition:
+        border-color 0.15s,
+        background 0.15s,
+        box-shadow 0.15s;
+}
+
+.classroom-editable-seat:hover {
+    border-color: #2563eb;
+    background: #eaf2ff;
+}
+
+.classroom-seat-selected,
+.classroom-seat-selected:hover {
+    border: 2px solid #2563eb;
+    background: #dbeafe;
+    box-shadow: 0 0 0 2px rgb(37 99 235 / 14%);
+}
+
+.classroom-seat-position {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.classroom-seat-student {
+    font-size: 12px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.classroom-seat-picker {
+    display: grid;
+    grid-template-columns: 1fr minmax(210px, 1.3fr);
+    align-items: end;
+    gap: 18px;
+    padding: 18px;
+    border: 1px solid #bfdbfe;
+    border-radius: 12px;
+    background: #eff6ff;
+}
+
+.classroom-seat-picker h3 {
+    margin: 0 0 5px;
+    font-size: 16px;
+}
+
+.classroom-seat-picker p {
+    margin: 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+@media (max-width: 600px) {
+    .classroom-chart-editor-scroll {
+        padding: 12px;
+    }
+
+    .classroom-seat-picker {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ==========================================
+   SEATING GRID SETUP AND RESIZE VALIDATION
+   ========================================== */
+
+.classroom-chart-setup {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 42px 24px;
+    border: 1px dashed #bfd0ea;
+    border-radius: 14px;
+    background: #f8fbff;
+    text-align: center;
+}
+
+.classroom-chart-setup>svg {
+    color: #2563eb;
+}
+
+.classroom-chart-setup h3 {
+    margin: 0;
+    font-size: 18px;
+    color: #17253d;
+}
+
+.classroom-chart-setup p {
+    max-width: 400px;
+    margin: 0 0 8px;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.classroom-chart-editor-modal .classroom-seat-picker {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    grid-template-columns: minmax(0, 1fr) minmax(190px, 1.3fr) auto;
+    align-items: end;
+    box-shadow: 0 8px 20px rgb(15 23 42 / 9%);
+}
+
+.classroom-chart-resize-warning {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid #fed7aa;
+    border-radius: 10px;
+    background: #fff7ed;
+}
+
+.classroom-chart-resize-warning p {
+    margin: 0;
+    flex: 1;
+    color: #9a3412;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.classroom-chart-editor-modal .classroom-chart-editor-heading {
+    margin-top: 8px;
+    margin-bottom: 8px;
+}
+
+.classroom-chart-editor-modal .classroom-chart-editor-scroll {
+    max-width: 100%;
+}
+
+.classroom-chart-editor-modal .classroom-modal-actions {
+    position: sticky;
+    bottom: -24px;
+    z-index: 3;
+    background: #fff;
+    padding-bottom: 4px;
+}
+
+@media (max-width: 650px) {
+    .classroom-chart-editor-modal .classroom-seat-picker {
+        grid-template-columns: 1fr;
+    }
+
+    .classroom-chart-editor-modal .classroom-seat-picker>button {
+        justify-self: end;
+    }
+}

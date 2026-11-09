@@ -434,27 +434,75 @@
     color: #b42318;
 }
 
+/* ============================================
+   Teacher Information
+   ============================================ */
+
+.sub-window-teacher {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 28px;
+}
+
+.sub-window-teacher>svg {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    color: #416da8;
+}
+
+.sub-window-teacher>div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.sub-window-teacher span {
+    display: block;
+    color: #8190a3;
+    font-size: 13px;
+    line-height: 1.3;
+}
+
+.sub-window-teacher strong {
+    display: block;
+    color: #1b2940;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+/* ============================================
+   Access Start and End Dates
+   ============================================ */
+
 .sub-window-dates {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px;
-    margin-bottom: 20px;
+    gap: 24px;
+    margin-bottom: 24px;
 }
 
 .sub-window-dates>div {
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 9px;
     min-width: 0;
 }
 
 .sub-window-dates span {
-    font-size: 12px;
+    font-size: 14px;
+    font-weight: 500;
     color: #8190a3;
 }
 
 .sub-window-dates strong {
-    font-size: 13px;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.45;
     color: #1b2940;
     overflow-wrap: anywhere;
 }
@@ -805,5 +853,13 @@
         align-items: flex-start;
         justify-content: space-between;
         gap: 12px;
+    }
+
+    .sub-window-teacher {
+        margin-bottom: 24px;
+    }
+
+    .sub-window-dates {
+        gap: 16px;
     }
 }

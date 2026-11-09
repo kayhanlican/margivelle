@@ -9,10 +9,8 @@ import {
   ClipboardList,
   LogOut,
   ArrowRight,
-  ArrowLeft,
   Clock3,
   UserRound,
-  Users,
   RefreshCw,
   CheckCircle2,
 } from "lucide-react";
@@ -71,8 +69,6 @@ export default function SubstituteDashboard({ user }) {
   const [redeeming, setRedeeming] = useState(false);
   const [accessCode, setAccessCode] = useState("");
 
-  const [selectedClassId, setSelectedClassId] = useState(null);
-
   const loadDashboard = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
 
@@ -95,7 +91,8 @@ export default function SubstituteDashboard({ user }) {
 
       const accessibleClasses = classesData.classes ?? [];
 
-      // Fetch details only for currently accessible classes.
+      // Keep the existing lesson-plan count working.
+      // Classroom details themselves are displayed on ClassroomPage.
       const detailResults = await Promise.all(
         accessibleClasses.map(async (classroom) => {
           try {
@@ -136,8 +133,7 @@ export default function SubstituteDashboard({ user }) {
   useEffect(() => {
     loadDashboard();
 
-    // Refresh periodically so newly active or expired
-    // access windows are reflected in the interface.
+    // Refresh access windows and available classrooms every minute.
     const interval = setInterval(() => {
       loadDashboard(true);
     }, 60000);
@@ -160,6 +156,15 @@ export default function SubstituteDashboard({ user }) {
     } catch {
       setError("Unable to connect to the server.");
     }
+  }
+
+  function handleOpenClass(classUuid) {
+    if (!classUuid) {
+      setError("This classroom does not have a UUID yet.");
+      return;
+    }
+
+    navigate(`/classes/${classUuid}`);
   }
 
   async function handleRedeemCode(event) {
@@ -222,8 +227,6 @@ export default function SubstituteDashboard({ user }) {
     (total, detail) => total + (detail.lesson_plans?.length ?? 0),
     0,
   );
-
-  const selectedClass = selectedClassId ? classDetails[selectedClassId] : null;
 
   return (
     <div className="sub-dashboard">
@@ -308,7 +311,9 @@ export default function SubstituteDashboard({ user }) {
             </div>
 
             <span>My Classrooms</span>
+
             <strong>{loading ? "—" : classes.length}</strong>
+
             <small>Classrooms you can access now</small>
           </div>
 
@@ -318,7 +323,9 @@ export default function SubstituteDashboard({ user }) {
             </div>
 
             <span>Lesson Plans</span>
+
             <strong>{loading ? "—" : lessonPlanCount}</strong>
+
             <small>Currently accessible lesson plans</small>
           </div>
 
@@ -328,7 +335,9 @@ export default function SubstituteDashboard({ user }) {
             </div>
 
             <span>Active Access Windows</span>
+
             <strong>{loading ? "—" : activeWindows.length}</strong>
+
             <small>{upcomingWindows.length} upcoming access window(s)</small>
           </div>
         </section>
@@ -338,6 +347,7 @@ export default function SubstituteDashboard({ user }) {
           <div className="sub-section-heading">
             <div>
               <h2>Classroom Access</h2>
+
               <p>Use a teacher-provided access code to join a classroom.</p>
             </div>
           </div>
@@ -350,6 +360,7 @@ export default function SubstituteDashboard({ user }) {
 
               <div>
                 <h3>Enter an Access Code</h3>
+
                 <p>Your teacher will provide a code for your assignment.</p>
               </div>
             </div>
@@ -399,6 +410,7 @@ export default function SubstituteDashboard({ user }) {
             <div className="sub-section-heading">
               <div>
                 <h2>My Access Windows</h2>
+
                 <p>
                   View current and upcoming classroom access granted by
                   teachers.
@@ -423,6 +435,7 @@ export default function SubstituteDashboard({ user }) {
                                 ? "Past Classroom Access"
                                 : "Classroom Access"}
                         </h3>
+
                         <span>{window.classes.length} classroom(s)</span>
                       </div>
 
@@ -433,9 +446,20 @@ export default function SubstituteDashboard({ user }) {
                       </span>
                     </div>
 
+                    <div className="sub-window-teacher">
+                      <UserRound size={18} aria-hidden="true" />
+                      <div>
+                        <span>Teacher</span>
+                        <strong>
+                          {window.teacher_name || "Unknown teacher"}
+                        </strong>
+                      </div>
+                    </div>
+
                     <div className="sub-window-dates">
                       <div>
                         <span>Access Starts</span>
+
                         <strong>
                           {formatDateTime(window.access_starts_at)}
                         </strong>
@@ -443,6 +467,7 @@ export default function SubstituteDashboard({ user }) {
 
                       <div>
                         <span>Access Ends</span>
+
                         <strong>{formatDateTime(window.access_ends_at)}</strong>
                       </div>
                     </div>
@@ -451,6 +476,7 @@ export default function SubstituteDashboard({ user }) {
                       {window.classes.map((classroom) => (
                         <span key={classroom.class_id}>
                           {classroom.name}
+
                           {classroom.period != null
                             ? ` · Period ${classroom.period}`
                             : ""}
@@ -476,6 +502,7 @@ export default function SubstituteDashboard({ user }) {
           <div className="sub-section-heading">
             <div>
               <h2>My Classrooms</h2>
+
               <p>View classrooms currently shared with you by teachers.</p>
             </div>
 
@@ -513,7 +540,7 @@ export default function SubstituteDashboard({ user }) {
                   type="button"
                   className="sub-class-card"
                   key={classroom.class_id}
-                  onClick={() => setSelectedClassId(classroom.class_id)}
+                  onClick={() => handleOpenClass(classroom.class_uuid)}
                 >
                   <div className="sub-class-card-top">
                     <School size={24} />
@@ -521,91 +548,18 @@ export default function SubstituteDashboard({ user }) {
                   </div>
 
                   <h3>{classroom.name}</h3>
+
                   <p>{classroom.school_name}</p>
 
                   <div className="sub-class-meta">
                     <span>Period {classroom.period ?? "—"}</span>
+
                     <span>{classroom.room || "No room"}</span>
+
                     <span>{classroom.student_count} students</span>
                   </div>
                 </button>
               ))}
-            </div>
-          )}
-
-          {/* Selected Class Details */}
-          {selectedClass && (
-            <div className="sub-class-details">
-              <button
-                type="button"
-                className="sub-back-button"
-                onClick={() => setSelectedClassId(null)}
-              >
-                <ArrowLeft size={17} />
-                Close Class Details
-              </button>
-
-              <h2>{selectedClass.class.name}</h2>
-
-              <p>
-                {selectedClass.class.school_name} · Period{" "}
-                {selectedClass.class.period ?? "—"} ·{" "}
-                {selectedClass.class.room || "No room"}
-              </p>
-
-              <div className="sub-detail-block">
-                <h3>
-                  <Users size={19} />
-                  Students
-                </h3>
-
-                {selectedClass.students.length === 0 ? (
-                  <p>No students enrolled.</p>
-                ) : (
-                  <ul>
-                    {selectedClass.students.map((student) => (
-                      <li key={student.student_id}>{student.fullname}</li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              <div className="sub-detail-block">
-                <h3>
-                  <BookOpen size={19} />
-                  Lesson Plans
-                </h3>
-
-                {selectedClass.lesson_plans.length === 0 ? (
-                  <p>No lesson plans available.</p>
-                ) : (
-                  selectedClass.lesson_plans.map((plan) => (
-                    <div className="sub-detail-entry" key={plan.lesson_plan_id}>
-                      <h4>{plan.title}</h4>
-                      <small>{plan.lesson_date}</small>
-                      <p>{plan.content}</p>
-                    </div>
-                  ))
-                )}
-              </div>
-
-              <div className="sub-detail-block">
-                <h3>
-                  <ClipboardList size={19} />
-                  Classroom Notes
-                </h3>
-
-                {selectedClass.notes.length === 0 ? (
-                  <p>No classroom notes available.</p>
-                ) : (
-                  selectedClass.notes.map((note) => (
-                    <div className="sub-detail-entry" key={note.note_id}>
-                      <h4>{note.title}</h4>
-                      <p>{note.content}</p>
-                    </div>
-                  ))
-                )}
-              </div>
             </div>
           )}
         </section>
@@ -615,6 +569,7 @@ export default function SubstituteDashboard({ user }) {
           <div className="sub-section-heading">
             <div>
               <h2>Classroom Resources</h2>
+
               <p>Access materials shared by your classroom teachers.</p>
             </div>
           </div>
@@ -622,7 +577,9 @@ export default function SubstituteDashboard({ user }) {
           <div className="sub-resource-grid">
             <div className="sub-resource-card">
               <BookOpen size={25} />
+
               <h3>Lesson Plans</h3>
+
               <p>
                 Open a classroom above to review its lessons and activities.
               </p>
@@ -630,7 +587,9 @@ export default function SubstituteDashboard({ user }) {
 
             <div className="sub-resource-card">
               <ClipboardList size={25} />
+
               <h3>Classroom Notes</h3>
+
               <p>
                 Open a classroom to read instructions, routines, and important
                 information.
@@ -639,7 +598,9 @@ export default function SubstituteDashboard({ user }) {
 
             <div className="sub-resource-card">
               <School size={25} />
+
               <h3>Seating Charts</h3>
+
               <p>
                 Student seating arrangements will be available when the
                 seating-chart API is connected.

@@ -1,46 +1,17 @@
 PRAGMA foreign_keys = ON;
 
 -- ============================================
--- USERS
--- Password for all accounts: password123
--- ============================================
-INSERT INTO
-    users (user_id, fullname, email, password_hash, role)
-VALUES
-    (
-        1,
-        'Jordan Lee',
-        'jordan.lee@example.com',
-        'sha512$8e7a24cdd91f4b0a9e8c71f235b642ad$d65d901ef502977d728b55e01d24574ea107d529c9e412d5b5e2e63f73942e545cc47ee3e8a2cef696cdbcf047a2f68e65f445d5c995823f81f10fbe5fd8ccef',
-        'teacher'
-    ),
-    (
-        2,
-        'Morgan Chen',
-        'morgan.chen@example.com',
-        'sha512$8e7a24cdd91f4b0a9e8c71f235b642ad$d65d901ef502977d728b55e01d24574ea107d529c9e412d5b5e2e63f73942e545cc47ee3e8a2cef696cdbcf047a2f68e65f445d5c995823f81f10fbe5fd8ccef',
-        'admin'
-    ),
-    (
-        3,
-        'Taylor Brooks',
-        'taylor.brooks@example.com',
-        'sha512$8e7a24cdd91f4b0a9e8c71f235b642ad$d65d901ef502977d728b55e01d24574ea107d529c9e412d5b5e2e63f73942e545cc47ee3e8a2cef696cdbcf047a2f68e65f445d5c995823f81f10fbe5fd8ccef',
-        'substitute'
-    ),
-    (
-        4,
-        'Alex Rivera',
-        'alex.rivera@example.com',
-        'sha512$8e7a24cdd91f4b0a9e8c71f235b642ad$d65d901ef502977d728b55e01d24574ea107d529c9e412d5b5e2e63f73942e545cc47ee3e8a2cef696cdbcf047a2f68e65f445d5c995823f81f10fbe5fd8ccef',
-        'substitute'
-    );
-
--- ============================================
 -- SCHOOLS
 -- ============================================
 INSERT INTO
-    schools (school_id, name, address, city, state, zip_code)
+    schools (
+        school_id,
+        name,
+        address,
+        city,
+        state,
+        zip_code
+    )
 VALUES
     (
         1,
@@ -52,36 +23,65 @@ VALUES
     );
 
 -- ============================================
--- TEACHERS
+-- USERS
+-- Password for all accounts: password123
+--
+-- Teachers and admins belong to a school.
+-- Substitutes do not require a school.
 -- ============================================
 INSERT INTO
-    teachers (teacher_id, user_id, school_id)
+    users (
+        user_id,
+        fullname,
+        email,
+        password_hash,
+        role,
+        school_id
+    )
 VALUES
-    (1, 1, 1);
-
--- ============================================
--- SUBSTITUTES
--- ============================================
-INSERT INTO
-    substitutes (substitute_id, user_id)
-VALUES
-    (1, 3),
-    (2, 4);
-
--- ============================================
--- ADMINS
--- ============================================
-INSERT INTO
-    admins (admin_id, user_id, school_id)
-VALUES
-    (1, 2, 1);
+    (
+        1,
+        'Jordan Lee',
+        'jordan.lee@example.com',
+        'sha512$8e7a24cdd91f4b0a9e8c71f235b642ad$d65d901ef502977d728b55e01d24574ea107d529c9e412d5b5e2e63f73942e545cc47ee3e8a2cef696cdbcf047a2f68e65f445d5c995823f81f10fbe5fd8ccef',
+        'teacher',
+        1
+    ),
+    (
+        2,
+        'Morgan Chen',
+        'morgan.chen@example.com',
+        'sha512$8e7a24cdd91f4b0a9e8c71f235b642ad$d65d901ef502977d728b55e01d24574ea107d529c9e412d5b5e2e63f73942e545cc47ee3e8a2cef696cdbcf047a2f68e65f445d5c995823f81f10fbe5fd8ccef',
+        'admin',
+        1
+    ),
+    (
+        3,
+        'Taylor Brooks',
+        'taylor.brooks@example.com',
+        'sha512$8e7a24cdd91f4b0a9e8c71f235b642ad$d65d901ef502977d728b55e01d24574ea107d529c9e412d5b5e2e63f73942e545cc47ee3e8a2cef696cdbcf047a2f68e65f445d5c995823f81f10fbe5fd8ccef',
+        'substitute',
+        NULL
+    ),
+    (
+        4,
+        'Alex Rivera',
+        'alex.rivera@example.com',
+        'sha512$8e7a24cdd91f4b0a9e8c71f235b642ad$d65d901ef502977d728b55e01d24574ea107d529c9e412d5b5e2e63f73942e545cc47ee3e8a2cef696cdbcf047a2f68e65f445d5c995823f81f10fbe5fd8ccef',
+        'substitute',
+        NULL
+    );
 
 -- ============================================
 -- CLASSES
+--
+-- teacher_id references users.user_id.
+-- Each class has a permanent UUID.
 -- ============================================
 INSERT INTO
     classes (
         class_id,
+        class_uuid,
         teacher_id,
         school_id,
         name,
@@ -89,22 +89,69 @@ INSERT INTO
         room
     )
 VALUES
-    (1, 1, 1, 'Mathematics 7', 1, 'Room 201'),
-    (2, 1, 1, 'Algebra I', 2, 'Room 201'),
-    (3, 1, 1, 'Mathematics 7', 3, 'Room 201'),
-    (4, 1, 1, 'Pre-Algebra', 4, 'Room 201'),
-    (5, 1, 1, 'Algebra I', 5, 'Room 201'),
-    (6, 1, 1, 'Math Support', 6, 'Room 201');
+    (
+        1,
+        '23e00e8f-81f9-44a7-80c1-2a00bdefa507',
+        1,
+        1,
+        'Mathematics 7',
+        1,
+        'Room 201'
+    ),
+    (
+        2,
+        '23e1d1db-a253-4543-bb64-153a747959cf',
+        1,
+        1,
+        'Algebra I',
+        2,
+        'Room 201'
+    ),
+    (
+        3,
+        'f1c31b5c-9949-4cde-96ef-0a5e46588811',
+        1,
+        1,
+        'Mathematics 7',
+        3,
+        'Room 201'
+    ),
+    (
+        4,
+        '3402a5df-1687-44e4-a6ba-43c43041d3fa',
+        1,
+        1,
+        'Pre-Algebra',
+        4,
+        'Room 201'
+    ),
+    (
+        5,
+        '19c27a15-7320-42bf-9238-56d357be7a78',
+        1,
+        1,
+        'Algebra I',
+        5,
+        'Room 201'
+    ),
+    (
+        6,
+        '93f57d42-4b72-4529-8a02-6c9f7950dd9f',
+        1,
+        1,
+        'Math Support',
+        6,
+        'Room 201'
+    );
 
 -- ============================================
 -- CLASS MEMBERS
+--
+-- Jordan Lee has permanent access
+-- to all six classes.
 -- ============================================
 INSERT INTO
-    class_members (
-        class_id,
-        user_id,
-        access_role
-    )
+    class_members (class_id, user_id, access_role)
 VALUES
     (1, 1, 'teacher'),
     (2, 1, 'teacher'),
@@ -410,11 +457,7 @@ VALUES
 -- CLASSROOM NOTES
 -- ============================================
 INSERT INTO
-    classroom_notes (
-        class_id,
-        title,
-        content
-    )
+    classroom_notes (class_id, title, content)
 VALUES
     -- Period 1
     (
@@ -515,23 +558,36 @@ VALUES
 
 -- ============================================
 -- SEATING CHARTS
+--
+-- row_count and column_count define the grid.
+--
+-- Periods 1-5: 2 rows x 4 columns.
+-- Period 6: 2 rows x 3 columns.
+--
+-- These dimensions preserve all existing
+-- seating assignments.
 -- ============================================
 INSERT INTO
     seating_charts (
         seating_chart_id,
         class_id,
-        name
+        name,
+        row_count,
+        column_count
     )
 VALUES
-    (1, 1, 'Default Seating Chart'),
-    (2, 2, 'Default Seating Chart'),
-    (3, 3, 'Default Seating Chart'),
-    (4, 4, 'Default Seating Chart'),
-    (5, 5, 'Default Seating Chart'),
-    (6, 6, 'Default Seating Chart');
+    (1, 1, 'Default Seating Chart', 2, 4),
+    (2, 2, 'Default Seating Chart', 2, 4),
+    (3, 3, 'Default Seating Chart', 2, 4),
+    (4, 4, 'Default Seating Chart', 2, 4),
+    (5, 5, 'Default Seating Chart', 2, 4),
+    (6, 6, 'Default Seating Chart', 2, 3);
 
 -- ============================================
 -- SEATING ASSIGNMENTS
+--
+-- Each student occupies one seat.
+-- Empty seats do not require records.
 -- ============================================
 INSERT INTO
     seating_assignments (
@@ -597,7 +653,9 @@ VALUES
 -- ============================================
 -- SUBSTITUTE ASSIGNMENTS
 --
--- Taylor Brooks substitutes for Jordan Lee
+-- Taylor Brooks (user_id = 3) substitutes
+-- for Jordan Lee (user_id = 1).
+--
 -- November 9 through November 13.
 -- ============================================
 INSERT INTO
@@ -611,7 +669,7 @@ INSERT INTO
 VALUES
     (
         1,
-        1,
+        3,
         1,
         '2026-11-09',
         '2026-11-13'
@@ -633,12 +691,16 @@ VALUES
 -- ============================================
 -- ACCESS CODES
 --
--- The code is not assigned to a substitute yet.
--- A substitute receives access after redeeming it.
+-- Codes are initially unredeemed. A substitute
+-- receives classroom access after redemption.
 --
--- Stored timestamps are UTC:
--- November 9, 2026, 8:00 AM EST
--- through November 13, 2026, 4:00 PM EST.
+-- All timestamps are UTC.
+--
+-- Code 1: Nov 9, 2026 8:00 AM EST through
+--         Nov 13, 2026 4:00 PM EST.
+-- Code 2: All of calendar year 2026 in Ann Arbor (EST/EDT).
+--         Jan 1, 2026 12:00 AM EST = Jan 1 05:00 UTC.
+--         End is exclusive: Jan 1, 2027 05:00 UTC.
 -- ============================================
 INSERT INTO
     access_codes (
@@ -655,13 +717,20 @@ VALUES
         'SUB-DEMO-2026',
         '2026-11-09 13:00:00',
         '2026-11-13 21:00:00'
+    ),
+    (
+        2,
+        1,
+        'SUB-ALL-2026',
+        '2026-01-01 05:00:00',
+        '2027-01-01 05:00:00'
     );
 
 -- ============================================
 -- ACCESS CODE CLASSES
 --
--- The demo code grants access to all six classes
--- after a substitute redeems it.
+-- Both codes grant access to all six classes
+-- after a substitute redeems the code.
 -- ============================================
 INSERT INTO
     access_code_classes (access_code_id, class_id)
@@ -671,12 +740,20 @@ VALUES
     (1, 3),
     (1, 4),
     (1, 5),
-    (1, 6);
+    (1, 6),
+    (2, 1),
+    (2, 2),
+    (2, 3),
+    (2, 4),
+    (2, 5),
+    (2, 6);
 
 -- ============================================
 -- REDEMPTION / SUBSTITUTE CLASS MEMBERSHIPS
 --
--- None initially. Redemption inserts rows into
--- class_members and records redeemed_by and
--- redeemed_at in access_codes.
+-- None initially.
+--
+-- Redemption inserts rows into class_members
+-- and records redeemed_by and redeemed_at
+-- in access_codes.
 -- ============================================
