@@ -1,4 +1,11 @@
-# Running the test suite
+# Running the test suites
+
+The independent [Cypress browser suite](cypress/README.md) now runs with
+`node tests/cypress/run.mjs`. It uses a separate local server, disposable database,
+and disposable frontend build. Its coverage and deferred/untested workflows are
+tracked in [cypress/COVERAGE.md](cypress/COVERAGE.md).
+
+The commands below run the pytest suite; they do not launch the browser suite.
 
 From the repository root, using the existing Python environment:
 
@@ -103,6 +110,6 @@ management controls, error messages after failed requests, and browser behavior
 across access expiration. Record steps, expected/actual behavior, and screenshots
 for any failures. Application-shell route checks alone do not prove React renders.
 
-The pre-existing combined runner and Cypress seed task still reference nonexistent
-scripts. Use the direct pytest commands above; those infrastructure bugs have been
-left unchanged as requested.
+The pre-existing combined runner and original Cypress seed task still reference
+nonexistent scripts. Use the direct pytest commands above or the separate isolated
+browser launcher. Those infrastructure bugs have been left unchanged as requested.

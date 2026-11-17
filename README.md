@@ -249,11 +249,21 @@ The full suite also uses installed Node dependencies for React markup and Cypres
 task checks. For Python-only checks, use
 `env/bin/python -m pytest -m 'not frontend and not infrastructure' -q`.
 
-Cypress is configured, but browser test files are not present. The combined
-`bin/substitute_handoff_test` script also references the nonexistent
-`bin/substitute_handoffrun`, and the Cypress database task references
-`bin/chat485db`. Those paths and the missing tests must be addressed before using
-the end-to-end runner.
+Run the isolated Cypress browser suite separately:
+
+```bash
+node tests/cypress/run.mjs
+```
+
+It builds temporary frontend assets, starts a separate Flask server on an
+available loopback port, and uses a guarded disposable database. See
+[the browser test guide](tests/cypress/README.md) and
+[workflow coverage](tests/cypress/COVERAGE.md) for results and remaining work.
+
+The original `bin/substitute_handoff_test` script still references nonexistent
+`bin/substitute_handoffrun`, and the original Cypress database task references
+`bin/chat485db`. These recorded infrastructure bugs remain unchanged; use the
+isolated browser launcher above.
 
 ## Current limitations and troubleshooting
 

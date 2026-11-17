@@ -52,6 +52,7 @@ venv/
 venv3/
 .venv/
 .pytest_cache
+tests/cypress/artifacts/
 .ruff_cache/
 .coverage
 htmlcov/

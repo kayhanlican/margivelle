@@ -2,13 +2,16 @@
 
 **Project:** Substitute Handoff  
 **Evidence date:** November 17, 2026  
-**Latest recorded run:** 210 test cases; **183 passed, 27 failed**, no skipped cases.  
+**Latest pytest run:** 215 cases; **188 passed, 27 failed**, no skipped cases.
+
+**Latest Cypress run:** 26 browser cases; **23 passed, 3 failed**, no skipped cases.
+
 **Status:** All findings remain unresolved. No application fixes were made.
 
 ## Current investigation status
 
-The investigation has reproduced **15 distinct issue families**, with repeated
-examples grouped together. **Ten are reproduced product defects**, two are
+The investigation has reproduced **17 distinct issue families**, with repeated
+examples grouped together. **Twelve are reproduced product defects**, two are
 test-infrastructure defects, and three remain qualified findings awaiting
 rule/product-impact review (2, 3, and 4). None has been fixed. The product-defect
 count excludes both infrastructure defects and those three qualified findings.
@@ -32,6 +35,8 @@ entries state their practical limits and reproduction conditions.
 | 13 | Cypress seed task invokes missing database script | Reproduced task failure in a disposable copy |
 | 14 | Unpaired Unicode surrogates raise encoding exceptions | Reproduced Unicode request-handling defect |
 | 15 | Substitute help describes the working seating API as unconnected | Reproduced user-facing content defect |
+| 16 | Redemption silently hides a failed dashboard refresh | Reproduced in a browser under an injected GET failure |
+| 17 | Pending note save discards additional typing | Reproduced in a browser with a delayed save response |
 
 For example, the three malformed signup email inputs count as one finding, the
 three oversized-integer endpoint failures count as one, and the two partial-write
@@ -45,13 +50,29 @@ case. They load the real schema with independent fixture users and classes.
 They do not reset or modify the demo database. Additional tests render the actual
 React dashboards using installed Node/Babel/React dependencies and inspect their
 markup. Another invokes the real Cypress seed task against a disposable copy.
-No interactive browser, visual layout, or keyboard behavior was exercised.
+The separate Cypress suite now executes the real application in headless Chrome
+against a temporary database and temporary frontend build. Visual layout,
+keyboard accessibility, mobile compatibility, and deferred workflows still need
+their own coverage; see [the browser checklist](tests/cypress/COVERAGE.md).
 
-Run the complete suite from the repository root:
+Run the Python suite from the repository root:
 
 ```bash
 env/bin/python -m pytest -q --tb=short
 ```
+
+Run the separate isolated browser suite:
+
+```bash
+node tests/cypress/run.mjs
+```
+
+The verified complete browser run is
+`tests/cypress/artifacts/2026-11-17T22-34-55.757Z/`: it contains `results.json`,
+`server.log`, videos for all four specs, and screenshots of all three failures.
+These local generated artifacts are ignored by Git. `artifacts/latest.json`
+points to the latest completed run; a later invocation may replace that pointer.
+The browser failures are existing issue 1 and new issues 16–17, not three new bugs.
 
 Run only the failing exploratory cases with individual case names:
 
@@ -470,29 +491,87 @@ text; it does not click through the interactive classroom UI.
 not implemented. **Future action:** Update the guidance to match the available
 workflow. No fix made.
 
+## 16. Successful redemption silently hides a failed dashboard refresh
+
+**Associated test:** `explains a dashboard refresh failure after successful redemption`
+in `tests/cypress/e2e/handoff.cy.js`. **Type:** Cypress browser / network-failure
+recovery. **Status:** Reproduced in headless Chrome, unresolved. **Owner:** Unassigned.
+
+**Reproduction:** Sign in as a substitute and load the dashboard with no grants.
+Redeem a valid teacher-created code, allowing the real POST to succeed. Make only
+the subsequent GET `/api/v1/classes` return HTTP 500. Inspect the database and UI.
+
+**Expected:** Preserve the successful redemption and clearly explain that the
+classroom list could not refresh, with a usable retry path. A failed refresh
+should not silently present the stale empty list as the current result.
+**Actual:** The database has the new membership, but no error notice appears.
+The page displays the successful access message alongside “No classrooms
+currently available.” The test fails waiting for a visible error notice.
+
+**Cause:** `loadDashboard(true)` catches failures without setting an error, and
+redemption uses that silent refresh path. The normal Refresh button exists, but
+the user is not told the displayed list is stale or that retry is needed.
+**Impact:** A substitute can believe the redeemed code failed to grant classroom
+access, despite successful server-side redemption. The deliberate GET failure is
+the test condition; the missing feedback and misleading stale state are the bug.
+**Future action:** Surface post-redemption refresh failures separately from the
+redemption result. No application fix was made.
+
+## 17. Edits typed during an in-flight note save are silently discarded
+
+**Associated test:** `does not silently discard typing permitted while a save is pending`
+in `tests/cypress/e2e/recovery.cy.js`. **Type:** Cypress browser / slow-network
+data preservation. **Status:** Reproduced in headless Chrome, unresolved.
+**Owner:** Unassigned.
+
+**Reproduction:** Start creating a classroom note with content `Original draft`.
+Send the real save request but delay delivery of its response by two seconds.
+While the button says Saving, append ` with additional typing` in the still-enabled
+content field. Let the original request finish.
+
+**Expected:** Either prevent further editing while submission is pending, or
+preserve/clearly account for text entered afterward. User-entered text should not
+silently disappear when the earlier save finishes.
+**Actual:** The content field accepts the appended text. The editor then closes,
+and the displayed saved note contains only `Original draft`. The added text is
+absent, with no notice or retained draft. The failure screenshot shows the saved
+original content and the successful typing action preceding the response.
+
+**Cause:** The regular classroom editor leaves its inputs enabled while saving.
+The parent closes the editor after the earlier payload succeeds, discarding the
+newer component state. This differs from the deferred two-tab conflict feature:
+it loses input within one editor during one request. The seating-chart editor
+already disables its fields while saving.
+**Impact:** Slow requests can cause silent loss of newly typed instructions.
+**Future action:** Preserve pending edits or prevent editing until the current
+save completes. No application fix was made.
+
 ## Remaining test opportunities
 
-The cases below are **proposed and not yet executed**. They are not additional
-confirmed bugs. Source-confirmed implementation gaps are identified separately
-from runtime observations.
+The table below retains suggested follow-up areas. Clearly unimplemented teacher
+request, admin-management, revocation, automatic-expiration hiding, and two-tab
+conflict workflows are now explicitly **deferred**, per the user's scope decision;
+see [DEFERRED_FEATURES.md](DEFERRED_FEATURES.md). Their absence is not being counted
+as newly discovered bugs. The coverage checklist distinguishes deferred features
+from implemented workflows that remain untested in a browser.
 
 | Priority | Test area and proposed procedure | Success criteria / failure to capture |
 | --- | --- | --- |
 | 1 | **Teacher access requests:** Fill out and submit the request form; inspect network requests and whether an administrator can retrieve the request. The source explicitly says the form is not connected. | If this workflow is in scope, the request is saved and available for review. Capture the actual notice and lack of submission; do not describe a request as delivered. |
 | 2 | **Administrator management:** Exercise each management workflow promised by the team's requirements. The dashboard contains “Coming soon” placeholders. | Required operations work and persist. A declared future feature is a scope gap only if it was required for this release. Group placeholder controls by the underlying missing feature. |
 | 3 | **Withdraw substitute access:** Redeem a code, then attempt the intended teacher/admin revocation workflow. Refresh as the substitute and request the classroom API again. | The authorized owner can revoke a grant and subsequent reads are denied. Revocation fields are checked, but an API revocation endpoint is currently absent. Confirm the intended requirement. |
-| 4 | **Network-failure recovery:** Fail or interrupt a lesson-plan save, roster change, and code redemption in the browser. Retry afterward. | No false success message, no silent loss of unsaved input, and controls recover. A server-side rollback test does not establish correct browser feedback. |
+| 4 | **Network-failure recovery beyond the first suite:** Extend the passing note/lesson/chart/redemption recovery checks to roster changes and class creation. | Current coverage and the two newly found browser bugs are recorded above. These additional forms remain untested. |
 | 5 | **Access expires while a page is open:** Open a classroom as a substitute with a short valid grant; after expiration, navigate and trigger fresh requests. | Fresh requests deny access and the UI explains the expired state. Previously rendered text alone is not evidence that the backend still permits access. |
 | 6 | **Timezone and daylight-saving UI:** Create windows around clock changes and compare teacher input, API timestamps, and substitute display. | The displayed interval represents the intended instants; invalid/ambiguous local times are handled clearly. Existing tests cover UTC conversion, not browser date controls. |
 | 7 | **Keyboard, modal, and mobile workflows:** Tab through login, code generation, classroom edits, and seating dialogs at narrow viewport widths. | Focus remains visible and usable, dialogs can be exited, and required controls are reachable. Capture specific reproducible problems, rather than a generic “accessibility issue.” |
 | 8 | **Concurrent content edits:** Use two teacher browser tabs to edit the same note/chart; save conflicting changes. | Behavior matches the agreed conflict policy and users understand whether changes were overwritten. Last-write-wins is not automatically a defect without that policy. |
 | 9 | **Resource mutation after read access:** With a valid substitute grant, directly PATCH/DELETE existing notes, students, and charts; try mismatched parent-class/item IDs as another teacher. | Writes are denied and all rows remain unchanged. Existing tests cover many permission cases, but not every role × resource × update/delete combination. |
 
-The fastest route to additional distinct findings is to reproduce the teacher
-request, required admin workflows, and revocation gaps, then investigate browser
-failure recovery and UI behavior. Those areas extend beyond the Python suite's
-current coverage. Do not rely on speculative failures or count related input
-examples separately just to meet the minimum.
+Further bug hunting should prioritize implemented but untested workflows such
+as roster editing, class creation, initial-load failures, and keyboard/mobile
+behavior. Deferred teacher requests, administration, and revocation workflows
+can receive acceptance tests after implementation. Do not count their known
+absence, speculative failures, or repeated input examples as additional bugs.
 
 ## Preparing the Assignment 5 submission
 
