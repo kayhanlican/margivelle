@@ -232,8 +232,24 @@ ruff check substitute_handoff
 ruff format --check substitute_handoff
 ```
 
-These commands build the frontend and check formatting/lint rules. Cypress is
-configured, but no test files are currently tracked. The combined
+These commands build the frontend and check formatting/lint rules. The Python
+test suite covers validation, authentication, classroom permissions and data,
+seating charts, and temporary access codes using an isolated database per test:
+
+```bash
+env/bin/python -m pytest -q --tb=short
+```
+
+Exploratory bug probes intentionally remain failing when issues reproduce. See
+[tests/README.md](tests/README.md) for coverage, reproduced failures, and commands
+to run the baseline or probes separately. No application bugs were fixed when
+adding this suite.
+
+The full suite also uses installed Node dependencies for React markup and Cypress
+task checks. For Python-only checks, use
+`env/bin/python -m pytest -m 'not frontend and not infrastructure' -q`.
+
+Cypress is configured, but browser test files are not present. The combined
 `bin/substitute_handoff_test` script also references the nonexistent
 `bin/substitute_handoffrun`, and the Cypress database task references
 `bin/chat485db`. Those paths and the missing tests must be addressed before using
