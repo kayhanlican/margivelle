@@ -45,7 +45,7 @@
 
 .btn--primary {
     background: var(--accent);
-    color: #fbfaf6;
+    color: var(--on-accent);
     box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.12);
 }
 
@@ -74,12 +74,12 @@
 }
 
 .btn--danger {
-    background: var(--danger);
-    color: #fdf8f6;
+    background: var(--danger-fill);
+    color: var(--on-accent);
 }
 
 .btn--danger:hover {
-    background: var(--danger-strong);
+    background: var(--danger-fill-hover);
 }
 
 .btn--danger-quiet {
@@ -208,7 +208,7 @@
 .select:focus,
 .textarea:focus {
     outline: none;
-    border-color: var(--accent);
+    border-color: var(--accent-text);
     box-shadow: var(--focus-ring);
 }
 
@@ -318,7 +318,7 @@
 }
 
 .choice:has(input:checked) {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
     background: var(--accent-soft);
 }
 
@@ -335,7 +335,7 @@
     width: 16px;
     height: 16px;
     margin: 0;
-    accent-color: var(--accent);
+    accent-color: var(--accent-text);
 }
 
 .choice-text {
@@ -385,7 +385,7 @@
 }
 
 .chip[aria-pressed="true"] {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
     background: var(--accent-soft);
     color: var(--accent-text);
 }
@@ -404,7 +404,7 @@
     display: grid;
     place-items: center;
     padding: var(--space-4);
-    background: rgba(27, 29, 26, 0.42);
+    background: var(--backdrop);
     animation: fade-in var(--duration) var(--ease);
 }
 
@@ -416,7 +416,7 @@
     overflow: hidden;
     border-radius: var(--radius-lg);
     background: var(--surface);
-    box-shadow: var(--shadow-lg), 0 0 0 1px rgba(27, 29, 26, 0.06);
+    box-shadow: var(--shadow-lg), 0 0 0 1px var(--rule);
     animation: dialog-in var(--duration) var(--ease);
 }
 
@@ -658,7 +658,7 @@
 }
 
 .status--active {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .status--active::before {
@@ -743,14 +743,14 @@
 }
 
 .notice--success {
-    border-color: #c7dbd3;
-    border-left-color: var(--accent);
+    border-color: var(--accent-border);
+    border-left-color: var(--accent-text);
     background: var(--accent-soft);
     color: var(--accent-text);
 }
 
 .notice--error {
-    border-color: #ecc9c1;
+    border-color: var(--danger-border);
     border-left-color: var(--danger);
     background: var(--danger-soft);
     color: var(--danger-strong);
@@ -966,7 +966,7 @@
     background: linear-gradient(
         90deg,
         var(--paper-sunken) 0%,
-        #f4f1ea 50%,
+        var(--skeleton-shine) 50%,
         var(--paper-sunken) 100%
     );
     background-size: 200% 100%;

@@ -11,6 +11,7 @@ from substitute_handoff.api.auth import (
     get_viewable_class,
     require_login,
     require_role,
+    require_school,
     substitute_access_by_class,
 )
 from substitute_handoff.api.classroom import (
@@ -134,6 +135,7 @@ def create_class():
     """Create a class owned by the logged-in teacher."""
     user = require_login()
     require_role(user, "teacher")
+    require_school(user)
     data = read_json(CLASS_FIELDS, ("name",))
     fields = {"period": None, "room": None, **clean_class_fields(data)}
 

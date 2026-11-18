@@ -3,6 +3,11 @@ PRAGMA foreign_keys = ON;
 -- Seed data for development and tests.
 -- Every account's password is: password123
 --
+-- Seed school access requests:
+--   Casey Morgan (teacher, no school yet) has a pending request to Arbor Creek.
+--   Drew Patel (teacher, no school yet) was rejected by Huron Valley.
+--   Arbor Creek has two administrators (Morgan Chen, Avery Brooks).
+--
 -- Seed access codes (dates are far from today so they do not go stale):
 --   TAYLR-SEED2  Jordan classes 1-3, 2026-01-01 -> 2030-01-01, lesson plans
 --                + notes, emailed to Taylor, redeemed by Taylor (active).
@@ -26,7 +31,10 @@ VALUES
     (4, 'Alex Rivera', 'alex.rivera@example.com', 'scrypt:32768:8:1$VxZraDGAmpOly6Pp$3a29c62d8f07f0e8ea1515bb5ce05fe561897d62f2823a617d653696a4bf5b58f21efd3454bdbba14cbfbe799facd7d058a3c2afe2dd121f050881a907ecad4d', 'substitute', NULL),
     (5, 'Riley Park', 'riley.park@example.com', 'scrypt:32768:8:1$VxZraDGAmpOly6Pp$3a29c62d8f07f0e8ea1515bb5ce05fe561897d62f2823a617d653696a4bf5b58f21efd3454bdbba14cbfbe799facd7d058a3c2afe2dd121f050881a907ecad4d', 'teacher', 1),
     (6, 'Sam Ortiz', 'sam.ortiz@example.com', 'scrypt:32768:8:1$VxZraDGAmpOly6Pp$3a29c62d8f07f0e8ea1515bb5ce05fe561897d62f2823a617d653696a4bf5b58f21efd3454bdbba14cbfbe799facd7d058a3c2afe2dd121f050881a907ecad4d', 'teacher', 2),
-    (7, 'Pat Kim', 'pat.kim@example.com', 'scrypt:32768:8:1$VxZraDGAmpOly6Pp$3a29c62d8f07f0e8ea1515bb5ce05fe561897d62f2823a617d653696a4bf5b58f21efd3454bdbba14cbfbe799facd7d058a3c2afe2dd121f050881a907ecad4d', 'admin', 2);
+    (7, 'Pat Kim', 'pat.kim@example.com', 'scrypt:32768:8:1$VxZraDGAmpOly6Pp$3a29c62d8f07f0e8ea1515bb5ce05fe561897d62f2823a617d653696a4bf5b58f21efd3454bdbba14cbfbe799facd7d058a3c2afe2dd121f050881a907ecad4d', 'admin', 2),
+    (8, 'Avery Brooks', 'avery.brooks@example.com', 'scrypt:32768:8:1$VxZraDGAmpOly6Pp$3a29c62d8f07f0e8ea1515bb5ce05fe561897d62f2823a617d653696a4bf5b58f21efd3454bdbba14cbfbe799facd7d058a3c2afe2dd121f050881a907ecad4d', 'admin', 1),
+    (9, 'Casey Morgan', 'casey.morgan@example.com', 'scrypt:32768:8:1$VxZraDGAmpOly6Pp$3a29c62d8f07f0e8ea1515bb5ce05fe561897d62f2823a617d653696a4bf5b58f21efd3454bdbba14cbfbe799facd7d058a3c2afe2dd121f050881a907ecad4d', 'teacher', NULL),
+    (10, 'Drew Patel', 'drew.patel@example.com', 'scrypt:32768:8:1$VxZraDGAmpOly6Pp$3a29c62d8f07f0e8ea1515bb5ce05fe561897d62f2823a617d653696a4bf5b58f21efd3454bdbba14cbfbe799facd7d058a3c2afe2dd121f050881a907ecad4d', 'teacher', NULL);
 
 -- Classes: Jordan's six, one for Riley (school 1), one for Sam (school 2)
 INSERT INTO classes (class_id, class_uuid, teacher_id, name, period, room)
@@ -217,13 +225,13 @@ VALUES
     (6, 46, 2, 3);
 
 -- Access codes
-INSERT INTO access_codes (access_code_id, code, teacher_id, starts_at, ends_at, share_lesson_plans, share_notes, share_roster, share_seating_chart, recipient_email, revoked_at, redeemed_by, redeemed_at)
+INSERT INTO access_codes (access_code_id, code, teacher_id, starts_at, ends_at, share_lesson_plans, share_notes, share_roster, share_seating_chart, recipient_email, shared_at, revoked_at, redeemed_by, redeemed_at)
 VALUES
-    (1, 'TAYLR-SEED2', 1, '2026-01-01 00:00:00', '2030-01-01 00:00:00', 1, 1, 0, 0, 'taylor.brooks@example.com', NULL, 3, '2026-01-01 12:00:00'),
-    (2, 'ALEXR-SEED3', 1, '2026-01-01 00:00:00', '2030-01-01 00:00:00', 1, 1, 1, 1, 'alex.rivera@example.com', NULL, NULL, NULL),
-    (3, 'CPYMX-SEED4', 1, '2026-01-01 00:00:00', '2030-01-01 00:00:00', 1, 0, 0, 0, NULL, NULL, NULL, NULL),
-    (4, 'EXPRD-SEED5', 1, '2025-01-01 00:00:00', '2025-06-01 00:00:00', 1, 0, 0, 0, NULL, NULL, 3, '2025-01-02 12:00:00'),
-    (5, 'RVKED-SEED6', 1, '2026-01-01 00:00:00', '2030-01-01 00:00:00', 1, 0, 0, 0, NULL, '2026-01-02 00:00:00', 3, '2026-01-01 12:00:00');
+    (1, 'TAYLR-SEED2', 1, '2026-01-01 00:00:00', '2030-01-01 00:00:00', 1, 1, 0, 0, 'taylor.brooks@example.com', '2026-01-01 08:00:00', NULL, 3, '2026-01-01 12:00:00'),
+    (2, 'ALEXR-SEED3', 1, '2026-01-01 00:00:00', '2030-01-01 00:00:00', 1, 1, 1, 1, 'alex.rivera@example.com', '2026-01-01 08:00:00', NULL, NULL, NULL),
+    (3, 'CPYMX-SEED4', 1, '2026-01-01 00:00:00', '2030-01-01 00:00:00', 1, 0, 0, 0, NULL, NULL, NULL, NULL, NULL),
+    (4, 'EXPRD-SEED5', 1, '2025-01-01 00:00:00', '2025-06-01 00:00:00', 1, 0, 0, 0, NULL, NULL, NULL, 3, '2025-01-02 12:00:00'),
+    (5, 'RVKED-SEED6', 1, '2026-01-01 00:00:00', '2030-01-01 00:00:00', 1, 0, 0, 0, NULL, NULL, '2026-01-02 00:00:00', 3, '2026-01-01 12:00:00');
 
 -- Classes covered by each access code
 INSERT INTO access_code_classes (access_code_id, class_id)
@@ -235,3 +243,9 @@ VALUES
     (3, 5),
     (4, 1),
     (5, 6);
+
+-- School access requests
+INSERT INTO school_access_requests (request_id, teacher_id, school_id, message, status, created_at, decided_at, decided_by, decision_reason)
+VALUES
+    (1, 9, 1, 'I teach 8th grade science in Room 112 starting this semester.', 'pending', '2026-11-16 14:30:00', NULL, NULL, NULL),
+    (2, 10, 2, 'Covering English electives this year.', 'rejected', '2026-11-10 09:00:00', '2026-11-11 16:00:00', 7, 'We could not match this email to our staff list. Please use your school email.');

@@ -46,7 +46,7 @@
     margin-bottom: 4px;
     color: var(--ink-4);
     font-family: var(--font-sans);
-    font-size: 10px;
+    font-size: 0.625rem;
     font-weight: 600;
     letter-spacing: 0.12em;
     text-transform: uppercase;
@@ -142,7 +142,7 @@
     height: 36px;
     border-radius: var(--radius-sm);
     background: var(--accent-soft);
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .redeem-title {
@@ -276,12 +276,12 @@
 }
 
 .step--current {
-    border-top-color: var(--accent);
+    border-top-color: var(--accent-text);
     color: var(--ink);
 }
 
 .step--done {
-    border-top-color: var(--accent);
+    border-top-color: var(--accent-text);
     color: var(--ink-3);
 }
 
@@ -292,11 +292,11 @@
     height: 18px;
     border: 1px solid currentColor;
     border-radius: 50%;
-    font-size: 10px;
+    font-size: 0.625rem;
 }
 
 .step--done .step-number {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
     background: var(--accent);
     color: var(--surface);
 }

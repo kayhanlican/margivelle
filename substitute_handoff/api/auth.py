@@ -111,6 +111,22 @@ def require_login():
     return user
 
 
+def require_school(user):
+    """Abort 403 unless the user belongs to a school.
+
+    A teacher belongs to a school only after its administrator approves
+    their access request, so this guards every school-owned resource.
+    """
+    if user["school_id"] is None:
+        flask.abort(
+            403,
+            description=(
+                "Your school hasn't approved your access yet. "
+                "You can create classes once it does."
+            ),
+        )
+
+
 def require_role(user, *roles):
     """Abort with 403 unless the user's role is one of roles."""
     if user["role"] not in roles:

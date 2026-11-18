@@ -1,16 +1,19 @@
 import { useId, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Check } from "lucide-react";
 
 import { Overlay } from "./Dialog.jsx";
 
-// Asks before a destructive action.  onConfirm() returns a promise; while it
+// Asks before an important action (tone "danger" for destructive ones,
+// "primary" for others such as approving).  children add form fields.  onConfirm() returns a promise; while it
 // runs the dialog cannot be closed, and its error message is shown inline.
 export default function ConfirmDialog({
   title,
   message,
   confirmLabel = "Delete",
+  tone = "danger",
   onCancel,
   onConfirm,
+  children,
 }) {
   const titleId = useId();
   const [busy, setBusy] = useState(false);
@@ -37,13 +40,21 @@ export default function ConfirmDialog({
       dismissOnBackdrop
     >
       <div className="confirm">
-        <div className="confirm-mark" aria-hidden="true">
-          <AlertTriangle size={20} />
+        <div
+          className={`confirm-mark confirm-mark--${tone}`}
+          aria-hidden="true"
+        >
+          {tone === "danger" ? (
+            <AlertTriangle size={20} />
+          ) : (
+            <Check size={20} />
+          )}
         </div>
         <h2 className="dialog-title" id={titleId}>
           {title}
         </h2>
         <p className="confirm-message">{message}</p>
+        {children}
         {error && (
           <p className="form-error" role="alert">
             {error}
@@ -62,7 +73,7 @@ export default function ConfirmDialog({
         </button>
         <button
           type="button"
-          className="btn btn--danger"
+          className={tone === "danger" ? "btn btn--danger" : "btn btn--primary"}
           onClick={handleConfirm}
           disabled={busy}
           data-cy="confirm"

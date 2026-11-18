@@ -9,13 +9,26 @@ const NAV_BY_ROLE = {
     { to: "/access-codes", label: "Substitute access" },
   ],
   substitute: [{ to: "/dashboard", label: "Classrooms", also: "/classes/" }],
-  admin: [{ to: "/dashboard", label: "School" }],
+  admin: [
+    { to: "/dashboard", label: "School" },
+    { to: "/requests", label: "Access requests" },
+  ],
 };
+
+// A teacher waiting for school approval has one place to go.
+const UNAFFILIATED_TEACHER_NAV = [{ to: "/dashboard", label: "School access" }];
+
+function navFor(user) {
+  if (user.role === "teacher" && user.school === null) {
+    return UNAFFILIATED_TEACHER_NAV;
+  }
+  return NAV_BY_ROLE[user.role];
+}
 
 // Frame for every signed-in page: top bar with the brand, the role's
 // navigation, and the account menu.  A class page counts as part of
 // "Classes" for highlighting.
-export default function AppShell({ user, children }) {
+export default function AppShell({ user, onUserChange, children }) {
   const { pathname } = useLocation();
   return (
     <div className="app">
@@ -26,7 +39,7 @@ export default function AppShell({ user, children }) {
         <div className="topbar-inner">
           <Brand to="/dashboard" />
           <nav className="nav" aria-label="Main">
-            {NAV_BY_ROLE[user.role].map(({ to, label, also }) => (
+            {navFor(user).map(({ to, label, also }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -42,7 +55,7 @@ export default function AppShell({ user, children }) {
             ))}
           </nav>
           <div className="topbar-end">
-            <UserMenu user={user} />
+            <UserMenu user={user} onUserChange={onUserChange} />
           </div>
         </div>
       </header>

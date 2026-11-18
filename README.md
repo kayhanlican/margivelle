@@ -33,6 +33,16 @@ There is no production data and no migration tool.
 
 `create` and `destroy` are also available.
 
+To upgrade an existing database to a newer schema without losing data:
+
+```bash
+./bin/substitute_handoff_db migrate
+```
+
+It backs the file up to `var/backups/`, applies each `sql/migrations/NNN_*.sql`
+newer than the database's `PRAGMA user_version`, and checks foreign keys.
+New databases from `reset` are already current.
+
 ## Run
 
 ```bash
@@ -79,8 +89,16 @@ access to Jordan's first three classes (`TAYLR-SEED2`); `ALEXR-SEED3` was
 emailed to Alex and is unused; `CPYMX-SEED4` is unused and can be redeemed by
 any substitute.
 
-Anyone can sign up as a substitute at `/signup`. Teacher and admin accounts
-come only from seed data.
+Seed teachers without a school: Casey Morgan (`casey.morgan@example.com`)
+has a pending request to Arbor Creek, and Drew Patel
+(`drew.patel@example.com`) was declined by Huron Valley. Avery Brooks
+(`avery.brooks@example.com`) is a second Arbor Creek admin.
+
+Anyone can sign up at `/signup` as a substitute or a teacher. A new teacher
+then asks to join a school; every administrator of that school is emailed,
+and one of them approves or declines it under **Access requests**. Until
+approved, a teacher cannot create classes or access codes (enforced by the
+server). Administrator accounts are never created by signing up.
 
 ## Email
 
@@ -101,6 +119,26 @@ export SUBSTITUTE_HANDOFF_BASE_URL=http://localhost:8000
 Never commit credentials. If sending fails, Share reports the error and
 changes nothing; press Send again.
 
+## Settings, appearance, and accessibility
+
+Everyone has **Settings** (account menu, or `/settings`): profile and photo,
+sign-in and security (email and password changes need the current password;
+security notices are always emailed), appearance (System, Light, Dark),
+accessibility (text size, high contrast, reduced motion), notifications, and
+privacy. Settings are saved to the account and cached in the browser, which
+applies them before the first paint so dark pages never flash white. Before
+signing in, the theme can be changed in the page footer; a new account starts
+with those choices.
+
+Accessibility notes: every control is reachable by keyboard with a visible
+focus ring; dialogs trap and restore focus and close with Escape; status
+messages use live regions; touch targets are at least 28-44px; colors meet
+WCAG 2.2 AA contrast in both themes (High contrast goes further). Known
+limits: no automated accessibility audit has been run, the decorative theme
+previews and product previews are described to screen readers as a whole,
+and photo uploads are not re-encoded (they are type-checked by signature and
+served with `nosniff`).
+
 ## Architecture
 
 `proposal.md` is the design document; its Section 0 lists changes made during
@@ -118,7 +156,9 @@ substitute_handoff/
   api/
     common.py             JSON error handlers, validators, time helpers
     auth.py               sessions, passwords, and every permission check
-    accounts.py           signup, login, logout, current user
+    accounts.py           signup, sessions, profile, security, settings
+    avatars.py            profile photo upload, removal, and serving
+    school_requests.py    school directory, teacher requests, admin decisions
     classes.py            class list (per role), create, detail, update, delete
     classroom.py          lesson plans, notes, students
     seating.py            seating charts
@@ -126,10 +166,13 @@ substitute_handoff/
   js/
     api.js                apiRequest() and useApiData(); the only fetch
     dates.js, categories.js
+    preferences.js        theme, text size, contrast, motion on <html>
     components/           DashboardLayout, Modal, ItemEditor, ConfirmDialog,
                           CopyButton, SiteHeader, AccountOptions
     pages/                dashboards, login and signup
     pages/access/         the teacher's access-code page (/access-codes)
+    pages/admin/          school page and access requests (/requests)
+    pages/settings/       settings sections (/settings/<section>)
     pages/classroom/      classroom page, content lists, seating charts
 tests/                    pytest suites and Cypress end-to-end tests
 ```

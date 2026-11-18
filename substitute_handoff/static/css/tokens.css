@@ -1,11 +1,19 @@
 /*
  * Design tokens - "the classroom logbook".
  *
- * Warm paper neutrals, ink text, one pine accent.  Every color, size, and
- * duration in the other stylesheets comes from here.
+ * Every color, size, and duration in the other stylesheets comes from here.
+ * Preferences are attributes on <html>, set before the first paint by the
+ * inline script in index.html and kept in sync by js/preferences.js:
+ *
+ *   data-theme="light|dark"         (System is resolved to one of these)
+ *   data-contrast="standard|high"
+ *   data-text-size="default|large|xlarge"
+ *   data-motion="standard|reduced"  (System is resolved to one of these)
  */
 
 :root {
+    color-scheme: light;
+
     /* Type families */
     --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
         sans-serif;
@@ -13,28 +21,37 @@
         serif;
     --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-    /* Surfaces */
+    /* Surfaces: warm paper */
     --paper: #f5f3ee;
     --paper-sunken: #edeae3;
     --surface: #fffdf9;
     --surface-hover: #f8f6f1;
+    --topbar-bg: rgba(245, 243, 238, 0.92);
+    --backdrop: rgba(27, 29, 26, 0.42);
+    --skeleton-shine: #f4f1ea;
+    --dot: rgba(27, 29, 26, 0.07);
+    --board: #1b1d1a;
+    --board-text: #f5f3ee;
 
     /* Ink (text and icons), strongest to faintest */
     --ink: #1b1d1a;
     --ink-2: #44473f;
     --ink-3: #6b6e65;
     --ink-4: #9a9c94;
-    --ink-placeholder: #8a8c84; /* subtle but readable on surfaces */
+    --ink-placeholder: #8a8c84;
 
     /* Rules (borders and dividers) */
     --rule: #e2ded5;
     --rule-strong: #cdc8bc;
 
-    /* Accent: pine.  Primary actions, links, selection, "active" */
+    /* Accent: pine.  --accent fills (buttons, selection), --accent-text is
+       for accent-colored text and icons, --on-accent for text on fills. */
     --accent: #1f5a4c;
     --accent-strong: #17473c;
     --accent-soft: #e2ece7;
     --accent-text: #174a3e;
+    --accent-border: #c7dbd3;
+    --on-accent: #fbfaf6;
 
     /* Status */
     --amber: #87590f;
@@ -42,13 +59,17 @@
     --danger: #a3392a;
     --danger-strong: #862d20;
     --danger-soft: #f6e3de;
+    --danger-border: #ecc9c1;
+    --danger-fill: #a3392a;
+    --danger-fill-hover: #862d20;
     --neutral: #5a6068;
     --neutral-soft: #e9e8e3;
 
     /* Focus */
+    --focus-color: #1f5a4c;
     --focus-ring: 0 0 0 3px rgba(31, 90, 76, 0.28);
 
-    /* Type scale (px) */
+    /* Type scale (rem, so the text-size preference scales everything) */
     --text-xs: 0.75rem; /* 12 */
     --text-sm: 0.8125rem; /* 13 */
     --text-base: 0.9375rem; /* 15 */
@@ -97,16 +118,106 @@
     --page-gutter: clamp(24px, 4.5vw, 64px);
 }
 
+/*
+ * Dark: a warm charcoal "night logbook", not an inversion.  Surfaces rise in
+ * small tonal steps; borders carry structure; the pine fill deepens so light
+ * text stays readable on it, while accent text turns a soft sage.
+ */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --paper: #141513;
+    --paper-sunken: #0f100e;
+    --surface: #1b1c19;
+    --surface-hover: #22231f;
+    --topbar-bg: rgba(20, 21, 19, 0.88);
+    --backdrop: rgba(5, 6, 5, 0.66);
+    --skeleton-shine: #262722;
+    --dot: rgba(236, 235, 229, 0.06);
+    --board: #3a3c37;
+    --board-text: #ecebe5;
+
+    --ink: #ecebe5;
+    --ink-2: #c8c7bf;
+    --ink-3: #9c9b92;
+    --ink-4: #6e6e67;
+    --ink-placeholder: #7f7f77;
+
+    --rule: #2b2c28;
+    --rule-strong: #3c3d38;
+
+    --accent: #2f7563;
+    --accent-strong: #3a8571;
+    --accent-soft: #1b2b26;
+    --accent-text: #93cbb8;
+    --accent-border: #2d4a41;
+    --on-accent: #f5f7f4;
+
+    --amber: #e0b064;
+    --amber-soft: #2e2618;
+    --danger: #ec8f7e;
+    --danger-strong: #f4b3a6;
+    --danger-soft: #34201c;
+    --danger-border: #5a3029;
+    --danger-fill: #b3473a;
+    --danger-fill-hover: #c4564a;
+    --neutral: #a6aab0;
+    --neutral-soft: #2a2b27;
+
+    --focus-color: #93cbb8;
+    --focus-ring: 0 0 0 3px rgba(147, 203, 184, 0.34);
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.4),
+        0 12px 32px -10px rgba(0, 0, 0, 0.6);
+    --shadow-lg: 0 2px 6px rgba(0, 0, 0, 0.4),
+        0 32px 72px -16px rgba(0, 0, 0, 0.75);
+}
+
+/* High contrast: stronger ink, darker rules, heavier focus.  Applies on top
+   of either theme. */
+:root[data-contrast="high"] {
+    --ink-2: #22241f;
+    --ink-3: #363832;
+    --ink-4: #55574f;
+    --ink-placeholder: #55574f;
+    --rule: #8f8b82;
+    --rule-strong: #4f4d47;
+    --accent-text: #0f362d;
+    --focus-ring: 0 0 0 4px #1b1d1a;
+}
+
+:root[data-theme="dark"][data-contrast="high"] {
+    --paper: #0b0c0b;
+    --surface: #121311;
+    --ink: #ffffff;
+    --ink-2: #f0efe9;
+    --ink-3: #d8d7cf;
+    --ink-4: #b0afa7;
+    --ink-placeholder: #b0afa7;
+    --rule: #6b6b65;
+    --rule-strong: #9a9a93;
+    --accent-text: #b6e5d4;
+    --focus-ring: 0 0 0 4px #ffffff;
+}
+
+/* Text size scales every rem-based size. */
+:root[data-text-size="large"] {
+    font-size: 112.5%;
+}
+
+:root[data-text-size="xlarge"] {
+    font-size: 125%;
+}
+
+:root[data-motion="reduced"] {
+    --duration-fast: 0ms;
+    --duration: 0ms;
+}
+
 @media (max-width: 640px) {
     :root {
         --page-gutter: var(--space-4);
         --topbar-height: 60px;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    :root {
-        --duration-fast: 0ms;
-        --duration: 0ms;
     }
 }

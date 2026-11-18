@@ -9,7 +9,7 @@ DB="${SUBSTITUTE_HANDOFF_DATABASE:-var/substitute_handoff.sqlite3}"
 
 # Sanity check command line options
 usage() {
-  echo "Usage: $0 (create|destroy|reset)"
+  echo "Usage: $0 (create|destroy|reset|migrate)"
 }
 
 if [ $# -ne 1 ]; then
@@ -38,6 +38,43 @@ case $1 in
     mkdir -p "$(dirname "$DB")"
     sqlite3 "$DB" < sql/schema.sql
     sqlite3 "$DB" < sql/data.sql
+    ;;
+
+  "migrate")
+    # Back up, then apply each sql/migrations/NNN_*.sql newer than the
+    # database's PRAGMA user_version.  Never deletes data.
+    if [ ! -f "$DB" ]; then
+      echo "Error: no database at $DB"
+      exit 1
+    fi
+    version=$(sqlite3 "$DB" "PRAGMA user_version;")
+    pending=""
+    for migration in sql/migrations/*.sql; do
+      number=$((10#$(basename "$migration" | cut -d_ -f1)))
+      if [ "$number" -gt "$version" ]; then
+        pending="$pending $migration"
+      fi
+    done
+    if [ -z "$pending" ]; then
+      echo "Database is up to date (version $version)."
+      exit 0
+    fi
+    backup="var/backups/$(basename "$DB" .sqlite3)-$(date +%Y%m%d-%H%M%S).sqlite3"
+    mkdir -p var/backups
+    sqlite3 "$DB" ".backup '$backup'"
+    echo "Backed up to $backup"
+    for migration in $pending; do
+      echo "Applying $migration"
+      sqlite3 -bail "$DB" < "$migration"
+    done
+    problems=$(sqlite3 "$DB" "PRAGMA foreign_key_check;")
+    if [ -n "$problems" ]; then
+      echo "Foreign key problems after migrating:"
+      echo "$problems"
+      echo "Restore with: cp '$backup' '$DB'"
+      exit 1
+    fi
+    echo "Database is now version $(sqlite3 "$DB" "PRAGMA user_version;")."
     ;;
 
   *)

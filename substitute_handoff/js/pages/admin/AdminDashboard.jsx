@@ -1,9 +1,12 @@
 import { useState } from "react";
-import { School, Search } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowRight, Inbox, School, Search } from "lucide-react";
 
-import { useApiData } from "../api.js";
-import { EmptyState, LoadingRows, Notice } from "../components/Feedback.jsx";
-import PageHeader from "../components/PageHeader.jsx";
+import { useApiData } from "../../api.js";
+import { EmptyState, LoadingRows, Notice } from "../../components/Feedback.jsx";
+import Avatar from "../../components/Avatar.jsx";
+import PageHeader from "../../components/PageHeader.jsx";
+import { formatDateTime } from "../../dates.js";
 
 // Administrators see their school and a read-only class directory (no
 // rosters, lesson plans, notes, or access codes).
@@ -61,6 +64,8 @@ export default function AdminDashboard({ user }) {
           <dd>{show(students)}</dd>
         </div>
       </dl>
+
+      <PendingRequests />
 
       <section className="section">
         <div className="section-header">
@@ -128,5 +133,70 @@ export default function AdminDashboard({ user }) {
         )}
       </section>
     </>
+  );
+}
+
+// Compact summary of teachers waiting for approval; the full list is on
+// /requests.
+function PendingRequests() {
+  const { data, error } = useApiData("/api/v1/school-requests");
+  const pending = (data ?? []).filter(
+    (request) => request.status === "pending",
+  );
+
+  return (
+    <section className="section" aria-labelledby="pending-title">
+      <div className="section-header">
+        <div>
+          <h2 className="section-title" id="pending-title">
+            Access requests
+            {pending.length > 0 && (
+              <span className="count-badge" data-cy="pending-count">
+                {pending.length}
+              </span>
+            )}
+          </h2>
+          <p className="section-description">
+            Teachers waiting for you to confirm they work here.
+          </p>
+        </div>
+        <Link
+          className="btn btn--ghost"
+          to="/requests"
+          data-cy="review-requests"
+        >
+          All requests <ArrowRight size={15} />
+        </Link>
+      </div>
+      {error && <Notice tone="error">{error}</Notice>}
+      {data === null && <LoadingRows rows={2} />}
+      {data !== null && pending.length === 0 && (
+        <EmptyState icon={Inbox} title="No one is waiting">
+          New requests appear here, and you&apos;ll get an email.
+        </EmptyState>
+      )}
+      {pending.length > 0 && (
+        <ul className="ledger">
+          {pending.slice(0, 3).map((request) => (
+            <li key={request.request_id} className="pending-summary">
+              <Avatar
+                fullname={request.teacher.fullname}
+                url={request.teacher.avatar_url}
+              />
+              <span className="pending-summary-who">
+                <strong>{request.teacher.fullname}</strong>
+                <span className="muted">{request.teacher.email}</span>
+              </span>
+              <span className="muted">
+                Asked {formatDateTime(request.created_at)}
+              </span>
+              <Link className="btn btn--secondary btn--sm" to="/requests">
+                Review
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

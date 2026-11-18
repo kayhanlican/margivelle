@@ -7,8 +7,10 @@ from substitute_handoff.api import (
     access_codes,
     accounts,
     auth,
+    avatars,
     classes,
     classroom,
     common,
+    school_requests,
     seating,
 )

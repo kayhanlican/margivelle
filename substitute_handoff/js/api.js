@@ -8,7 +8,9 @@ import { useCallback, useEffect, useState } from "react";
 // is 403, so the login page can show its own error.)
 export async function apiRequest(path, { method = "GET", body } = {}) {
   const options = { method, credentials: "same-origin" };
-  if (body !== undefined) {
+  if (body instanceof FormData) {
+    options.body = body; // the browser sets the multipart boundary
+  } else if (body !== undefined) {
     options.headers = { "Content-Type": "application/json" };
     options.body = JSON.stringify(body);
   }
@@ -37,7 +39,9 @@ export async function apiRequest(path, { method = "GET", body } = {}) {
   return data;
 }
 
-// useApiData() loads a GET endpoint and returns {data, error, reload}.
+// useApiData() loads a GET endpoint and returns {data, error, reload,
+// setData}.  setData replaces the data with a server response the caller
+// already has (for example, the user returned by a settings change).
 // data is null until the first response arrives.  After a change, pages call
 // reload() so the server stays the single source of truth; data keeps its
 // previous value while reloading.
@@ -64,5 +68,5 @@ export function useApiData(path) {
   }, [path, version]);
 
   const reload = useCallback(() => setVersion((value) => value + 1), []);
-  return { data, error, reload };
+  return { data, error, reload, setData };
 }

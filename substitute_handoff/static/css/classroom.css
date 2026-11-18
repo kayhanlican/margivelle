@@ -218,7 +218,7 @@
 }
 
 .plan-day--today .plan-date-day {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .plan-entries {
@@ -316,7 +316,7 @@
     background: var(--paper-sunken);
     background-image: radial-gradient(
         circle,
-        rgba(27, 29, 26, 0.07) 1px,
+        var(--dot) 1px,
         transparent 1px
     );
     background-size: 18px 18px;
@@ -334,9 +334,9 @@
     margin: var(--space-6) auto 0;
     padding: var(--space-2);
     border-radius: var(--radius-xs);
-    background: var(--ink);
-    color: var(--paper);
-    font-size: 10px;
+    background: var(--board);
+    color: var(--board-text);
+    font-size: 0.625rem;
     font-weight: 600;
     letter-spacing: 0.24em;
     text-align: center;
@@ -359,7 +359,7 @@
 .seat-position {
     color: var(--ink-4);
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 0.625rem;
 }
 
 .seat-name {

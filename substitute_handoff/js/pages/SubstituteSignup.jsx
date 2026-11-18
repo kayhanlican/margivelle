@@ -1,13 +1,53 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { GraduationCap, UserRound } from "lucide-react";
+
+import { Segmented } from "../components/Controls.jsx";
 
 import { apiRequest } from "../api.js";
+import { readStoredPreferences } from "../preferences.js";
 import { AuthLayout } from "../components/PublicLayout.jsx";
 
 const PASSWORD_MIN = 8;
 
+const ROLE_OPTIONS = [
+  { value: "substitute", label: "Substitute teacher", icon: UserRound },
+  { value: "teacher", label: "Teacher", icon: GraduationCap },
+];
+
+const ROLE_COPY = {
+  substitute: {
+    eyebrow: "For substitute teachers",
+    statement: "Walk into every classroom knowing the plan.",
+    points: [
+      "Redeem the code a teacher gives you.",
+      "See their lesson plans, notes, roster, and seating, as they chose.",
+      "Access opens and closes on the teacher's schedule.",
+    ],
+    subtitle: "Use the email address teachers will send codes to.",
+  },
+  teacher: {
+    eyebrow: "For teachers",
+    statement: "Your classroom logbook, ready to hand over.",
+    points: [
+      "Create your account, then ask your school to confirm you.",
+      "Keep lesson plans, notes, roster, and seating together.",
+      "Create a code when you need a substitute.",
+    ],
+    subtitle:
+      "After signing up, you'll ask your school's administrators to confirm you.",
+  },
+};
+
+// Signup for substitutes and teachers.  Teachers start without a school and
+// request one next; administrator accounts are created by schools only.
 export default function SubstituteSignup() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [role, setRole] = useState(
+    searchParams.get("role") === "teacher" ? "teacher" : "substitute",
+  );
+  const copy = ROLE_COPY[role];
   const [form, setForm] = useState({
     fullname: "",
     email: "",
@@ -41,7 +81,13 @@ export default function SubstituteSignup() {
           fullname: form.fullname,
           email: form.email,
           password: form.password,
+          role,
         },
+      });
+      // Appearance chosen before signing up becomes the account's own.
+      await apiRequest("/api/v1/accounts/me/settings", {
+        method: "PATCH",
+        body: readStoredPreferences(),
       });
       navigate("/dashboard", { replace: true });
     } catch (err) {
@@ -52,20 +98,25 @@ export default function SubstituteSignup() {
 
   return (
     <AuthLayout
-      eyebrow="For substitute teachers"
-      statement="Walk into every classroom knowing the plan."
-      points={[
-        "Redeem the code a teacher gives you.",
-        "See their lesson plans, notes, roster, and seating, as they chose.",
-        "Access opens and closes on the teacher's schedule.",
-      ]}
+      eyebrow={copy.eyebrow}
+      statement={copy.statement}
+      points={copy.points}
     >
       <div className="auth-card">
         <h1 className="auth-title">Create your account</h1>
-        <p className="auth-subtitle">
-          Use the email address teachers will send codes to.
-        </p>
+        <p className="auth-subtitle">{copy.subtitle}</p>
         <form className="form" onSubmit={handleSubmit}>
+          <div className="field">
+            <span className="field-label" id="signup-role-label">
+              I am a
+            </span>
+            <Segmented
+              label="I am a"
+              value={role}
+              options={ROLE_OPTIONS}
+              onChange={setRole}
+            />
+          </div>
           <div className="field">
             <label className="field-label" htmlFor="signup-name">
               Full name

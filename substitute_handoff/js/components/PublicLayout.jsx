@@ -1,4 +1,9 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
+
+import { applyPreferences, readStoredPreferences } from "../preferences.js";
+import { Segmented } from "./Controls.jsx";
+import { THEME_OPTIONS as GUEST_THEME_OPTIONS } from "./UserMenu.jsx";
 
 import Brand from "./Logo.jsx";
 
@@ -38,9 +43,28 @@ export default function PublicLayout({ children, nav = true }) {
             Built for EECS 497 at the University of Michigan. All student data
             is fictional.
           </p>
+          <GuestThemeSwitch />
         </div>
       </footer>
     </div>
+  );
+}
+
+// Before signing in, the theme is remembered in this browser only.  After
+// signing in, the account's saved theme takes over.
+function GuestThemeSwitch() {
+  const [theme, setTheme] = useState(() => readStoredPreferences().theme);
+  return (
+    <Segmented
+      label="Theme"
+      size="sm"
+      value={theme}
+      options={GUEST_THEME_OPTIONS}
+      onChange={(value) => {
+        setTheme(value);
+        applyPreferences({ ...readStoredPreferences(), theme: value });
+      }}
+    />
   );
 }
 

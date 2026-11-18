@@ -1,6 +1,7 @@
 import { Mail, XCircle } from "lucide-react";
 
 import { SHARE_CATEGORIES } from "../../categories.js";
+import Avatar from "../../components/Avatar.jsx";
 import CopyButton from "../../components/CopyButton.jsx";
 import { formatDateTime, formatWindow } from "../../dates.js";
 import { Status, classNames, isCurrent } from "./accessCodes.js";
@@ -34,7 +35,14 @@ export default function AccessCodeRow({ code, onShare, onRevoke }) {
       </div>
       <div className="code-row-when">
         <span>{formatWindow(code.starts_at, code.ends_at)}</span>
-        <span className="muted">
+        <span className="muted code-row-recipient">
+          {code.substitute_name && (
+            <Avatar
+              fullname={code.substitute_name}
+              url={code.substitute_avatar_url}
+              size="xs"
+            />
+          )}
           {recipient(code)}
           {code.revoked_at && ` · Revoked ${formatDateTime(code.revoked_at)}`}
         </span>

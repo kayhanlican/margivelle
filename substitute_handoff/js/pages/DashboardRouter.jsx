@@ -1,5 +1,6 @@
 import SignedIn from "../components/SignedIn.jsx";
-import AdminDashboard from "./AdminDashboard.jsx";
+import AdminDashboard from "./admin/AdminDashboard.jsx";
+import SchoolOnboarding from "./SchoolOnboarding.jsx";
 import SubstituteDashboard from "./SubstituteDashboard.jsx";
 import TeacherDashboard from "./TeacherDashboard.jsx";
 
@@ -13,7 +14,10 @@ const DASHBOARDS = {
 export default function DashboardRouter() {
   return (
     <SignedIn>
-      {(user) => {
+      {(user, onUserChange) => {
+        if (user.role === "teacher" && user.school === null) {
+          return <SchoolOnboarding user={user} onUserChange={onUserChange} />;
+        }
         const Dashboard = DASHBOARDS[user.role];
         return <Dashboard user={user} />;
       }}

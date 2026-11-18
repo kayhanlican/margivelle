@@ -15,7 +15,11 @@ import ShareForm from "./ShareForm.jsx";
 
 // The teacher's access-code page.  /access-codes?new=1 opens the generator.
 export default function AccessCodesPage() {
-  return <SignedIn roles={["teacher"]}>{() => <AccessCodes />}</SignedIn>;
+  return (
+    <SignedIn roles={["teacher"]} requireSchool>
+      {() => <AccessCodes />}
+    </SignedIn>
+  );
 }
 
 function AccessCodes() {

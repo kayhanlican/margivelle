@@ -22,9 +22,15 @@ INVALID_ROWS = [
     # substitute with a school
     "INSERT INTO users (fullname, email, password_hash, role, school_id) "
     "VALUES ('S', 's@x.com', 'x', 'substitute', 1)",
-    # teacher without a school
+    # admin without a school (teachers may wait for approval; admins may not)
     "INSERT INTO users (fullname, email, password_hash, role) "
-    "VALUES ('T', 't@x.com', 'x', 'teacher')",
+    "VALUES ('A', 'a@x.com', 'x', 'admin')",
+    # unknown theme
+    "INSERT INTO users (fullname, email, password_hash, role, theme) "
+    "VALUES ('S', 's3@x.com', 'x', 'substitute', 'neon')",
+    # request decided without a decision time
+    "INSERT INTO school_access_requests (teacher_id, school_id, status) "
+    "VALUES (9, 1, 'approved')",
     # unknown role
     "INSERT INTO users (fullname, email, password_hash, role) "
     "VALUES ('P', 'p@x.com', 'x', 'parent')",

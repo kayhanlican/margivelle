@@ -11,18 +11,18 @@ html {
     scroll-behavior: smooth;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    html {
-        scroll-behavior: auto;
-    }
+/* Reduced motion: the user's setting, or the system's when they follow it
+   (resolved into data-motion by js/preferences.js). */
+:root[data-motion="reduced"] {
+    scroll-behavior: auto;
+}
 
-    *,
-    *::before,
-    *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-    }
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
 }
 
 body {
@@ -103,8 +103,27 @@ svg {
 }
 
 :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus-color);
     outline-offset: 2px;
+}
+
+/* High contrast: links are always underlined. */
+:root[data-contrast="high"] a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+:root[data-contrast="high"] .btn,
+:root[data-contrast="high"] .brand,
+:root[data-contrast="high"] .nav-link,
+:root[data-contrast="high"] .settings-nav-link,
+:root[data-contrast="high"] .menu-item {
+    text-decoration: none;
+}
+
+:root[data-contrast="high"] .btn--ghost,
+:root[data-contrast="high"] .btn--secondary {
+    border-color: var(--rule-strong);
 }
 
 ::selection {
@@ -150,7 +169,8 @@ svg {
 
 .skip-link {
     position: absolute;
-    top: -40px;
+    top: 0;
+    transform: translateY(-120%);
     left: var(--space-4);
     z-index: 100;
     padding: var(--space-2) var(--space-3);
@@ -160,5 +180,5 @@ svg {
 }
 
 .skip-link:focus {
-    top: var(--space-2);
+    transform: translateY(var(--space-2));
 }

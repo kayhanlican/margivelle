@@ -12,7 +12,13 @@ import sqlite3
 import flask
 
 import substitute_handoff
-from substitute_handoff.api.auth import ALL_SHARED, require_login, require_role
+from substitute_handoff.api.accounts import avatar_url
+from substitute_handoff.api.auth import (
+    ALL_SHARED,
+    require_login,
+    require_role,
+    require_school,
+)
 from substitute_handoff.api.common import (
     clean_api_datetime,
     clean_bool,
@@ -115,6 +121,11 @@ def access_code_json(code, classes, now, for_teacher):
     if for_teacher:
         result["code"] = code["code"]
         result["recipient_email"] = code["recipient_email"]
+        result["substitute_avatar_url"] = (
+            avatar_url(code["substitute_avatar"])
+            if code["substitute_show_photo"]
+            else None
+        )
     else:
         result["teacher_name"] = code["teacher_name"]
     return result
@@ -137,7 +148,9 @@ def get_teacher_code(connection, user, access_code_id):
         SELECT
             access_codes.*,
             teachers.fullname AS teacher_name,
-            substitutes.fullname AS substitute_name
+            substitutes.fullname AS substitute_name,
+            substitutes.avatar_filename AS substitute_avatar,
+            substitutes.show_photo AS substitute_show_photo
         FROM access_codes
         JOIN users AS teachers ON teachers.user_id = access_codes.teacher_id
         LEFT JOIN users AS substitutes
@@ -158,7 +171,9 @@ def get_redeemed_code(connection, user, access_code_id):
         SELECT
             access_codes.*,
             teachers.fullname AS teacher_name,
-            substitutes.fullname AS substitute_name
+            substitutes.fullname AS substitute_name,
+            substitutes.avatar_filename AS substitute_avatar,
+            substitutes.show_photo AS substitute_show_photo
         FROM access_codes
         JOIN users AS teachers ON teachers.user_id = access_codes.teacher_id
         JOIN users AS substitutes ON substitutes.user_id = access_codes.redeemed_by
@@ -218,6 +233,7 @@ def create_access_code():
     """Generate a code for selected classes, categories, and time window."""
     user = require_login()
     require_role(user, "teacher")
+    require_school(user)
     fields = ("class_uuids", "starts_at", "ends_at", "shared")
     data = read_json(fields, fields)
     connection = substitute_handoff.model.get_db()
@@ -282,7 +298,9 @@ def list_access_codes():
             """
             SELECT
                 access_codes.*,
-                substitutes.fullname AS substitute_name
+                substitutes.fullname AS substitute_name,
+            substitutes.avatar_filename AS substitute_avatar,
+            substitutes.show_photo AS substitute_show_photo
             FROM access_codes
             LEFT JOIN users AS substitutes
                 ON substitutes.user_id = access_codes.redeemed_by
@@ -297,7 +315,9 @@ def list_access_codes():
             SELECT
                 access_codes.*,
                 teachers.fullname AS teacher_name,
-                substitutes.fullname AS substitute_name
+                substitutes.fullname AS substitute_name,
+            substitutes.avatar_filename AS substitute_avatar,
+            substitutes.show_photo AS substitute_show_photo
             FROM access_codes
             JOIN users AS teachers ON teachers.user_id = access_codes.teacher_id
             JOIN users AS substitutes
@@ -351,7 +371,8 @@ def share_access_code(access_code_id):
     with connection:
         cursor = connection.execute(
             """
-            UPDATE access_codes SET recipient_email = ?
+            UPDATE access_codes
+            SET recipient_email = ?, shared_at = CURRENT_TIMESTAMP
             WHERE access_code_id = ? AND redeemed_by IS NULL AND revoked_at IS NULL
             """,
             (to_email, access_code_id),
@@ -424,7 +445,8 @@ def redeem_access_code():
 
     user_row = connection.execute(
         """
-        SELECT user_id, failed_code_attempts, last_failed_code_attempt_at
+        SELECT user_id, failed_code_attempts, last_failed_code_attempt_at,
+            email_changed_at
         FROM users WHERE user_id = ?
         """,
         (user["user_id"],),
@@ -450,7 +472,7 @@ def redeem_access_code():
     code = connection.execute(
         """
         SELECT access_code_id, starts_at, ends_at, recipient_email, redeemed_by,
-            revoked_at
+            revoked_at, COALESCE(shared_at, created_at) AS shared_at
         FROM access_codes WHERE code = ?
         """,
         (normalize_code(value),),
@@ -463,6 +485,18 @@ def redeem_access_code():
     ):
         record_wrong_code(connection, user_row, cutoff)
         flask.abort(404, description="Invalid access code.")
+    # An emailed code belongs to whoever had that address when it was sent.
+    # Changing your email to someone else's must not let you claim their code.
+    # Times have one-second precision, so a tie counts as "before".
+    changed = user_row["email_changed_at"]
+    if code["recipient_email"] is not None and changed and changed >= code["shared_at"]:
+        flask.abort(
+            403,
+            description=(
+                "This code was emailed before you changed your email address. "
+                "Ask the teacher to share it with you again."
+            ),
+        )
     if code["revoked_at"] is not None:
         flask.abort(403, description="This code has been revoked.")
     if code["redeemed_by"] is not None:

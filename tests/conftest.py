@@ -10,6 +10,9 @@ Seed facts tests may rely on (everything else is created by the tests):
 - Taylor has an active seed code for Jordan's classes 1-3, so tests that
   need "no access" use classes they create themselves.
 - Sam's class is the only class at school 2.
+- Casey Morgan and Drew Patel are teachers without a school; Casey has a
+  pending request to Arbor Creek (school 1), Drew was rejected by Huron
+  Valley (school 2).  Arbor Creek has two admins: Morgan Chen, Avery Brooks.
 """
 
 import datetime
@@ -39,6 +42,7 @@ def client_fixture(tmp_path, monkeypatch):
     monkeypatch.setitem(app.config, "DATABASE_FILENAME", db_path)
     monkeypatch.setitem(app.config, "TESTING", True)
     monkeypatch.setitem(app.config, "MAIL_SUPPRESS", True)
+    monkeypatch.setitem(app.config, "UPLOAD_FOLDER", tmp_path / "uploads")
     substitute_handoff.mail.SENT_EMAILS.clear()
 
     with app.test_client() as client:
@@ -60,6 +64,9 @@ ALEX = "alex.rivera@example.com"
 RILEY = "riley.park@example.com"
 SAM = "sam.ortiz@example.com"
 PAT = "pat.kim@example.com"
+AVERY = "avery.brooks@example.com"  # second Arbor Creek admin
+CASEY = "casey.morgan@example.com"  # teacher, pending request to Arbor Creek
+DREW = "drew.patel@example.com"  # teacher, rejected by Huron Valley
 
 
 def create_class(client, name="Test Class", period=None, room=None):

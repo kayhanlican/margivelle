@@ -41,3 +41,9 @@ MAIL_PORT = int(os.environ.get("SUBSTITUTE_HANDOFF_MAIL_PORT", "587"))
 MAIL_USERNAME = os.environ.get("SUBSTITUTE_HANDOFF_MAIL_USERNAME", "")
 MAIL_PASSWORD = os.environ.get("SUBSTITUTE_HANDOFF_MAIL_PASSWORD", "")
 MAIL_SENDER = os.environ.get("SUBSTITUTE_HANDOFF_MAIL_SENDER", "")
+
+# Profile photos are stored as files, not in SQLite.  Uploads larger than
+# MAX_CONTENT_LENGTH are refused by Flask before they reach a route.
+UPLOAD_FOLDER = SUBSTITUTE_HANDOFF_ROOT / "var" / "uploads"
+AVATAR_MAX_BYTES = 2 * 1024 * 1024
+MAX_CONTENT_LENGTH = 3 * 1024 * 1024
