@@ -499,6 +499,13 @@ def redeem_access_code():
         )
     if code["revoked_at"] is not None:
         flask.abort(403, description="This code has been revoked.")
+    # Codes left without classes before deletions revoked them share nothing.
+    has_classes = connection.execute(
+        "SELECT 1 FROM access_code_classes WHERE access_code_id = ? LIMIT 1",
+        (code["access_code_id"],),
+    ).fetchone()
+    if has_classes is None:
+        flask.abort(403, description="This code no longer includes any classes.")
     if code["redeemed_by"] is not None:
         flask.abort(409, description="This code has already been used.")
     if code["ends_at"] <= db_time():

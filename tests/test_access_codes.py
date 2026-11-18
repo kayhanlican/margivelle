@@ -399,6 +399,32 @@ def test_recipient_mismatch_counts_as_wrong(client, class_uuid):
     assert attempts == 1
 
 
+# Codes whose classes are deleted -----------------------------------------
+
+
+def test_deleting_one_class_keeps_code_for_the_rest(client, class_uuid):
+    """A code still covering another class keeps working for that class."""
+    other = create_class(client, "Second Class")["class_uuid"]
+    code = generate(client, [class_uuid, other]).get_json()["code"]
+    client.delete(f"/api/v1/classes/{class_uuid}")
+    login(client, ALEX)
+    response = redeem(client, code)
+    assert response.status_code == 200
+    assert [c["class_uuid"] for c in response.get_json()["classes"]] == [other]
+
+
+def test_code_left_without_classes_cannot_be_redeemed(client, class_uuid):
+    """A code that lost its classes before this fix is refused, not redeemed."""
+    access_code_id = insert_access_code([class_uuid])
+    run_sql(
+        "DELETE FROM access_code_classes WHERE access_code_id = ?", (access_code_id,)
+    )
+    login(client, ALEX)
+    response = redeem(client, code_string(access_code_id))
+    assert response.status_code == 403
+    assert "no longer includes any classes" in response.get_json()["message"]
+
+
 # Status -------------------------------------------------------------------
 
 

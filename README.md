@@ -136,7 +136,10 @@ server on port 8000, so stop `margivelle_run` before running it.
 ```
 
 `migrate` copies the database to `var/backups/` and applies each `sql/migrations/*.sql`
-newer than its `PRAGMA user_version`. To work with a separate file, set
+newer than its `PRAGMA user_version`. It changes only the schema: your existing data is
+kept, and demo accounts added since the database was created (such as Casey and Drew in
+the tour above) are not added to it. For the full tour, use a fresh database (`reset`,
+or `create` with a separate file). To work with a separate file, set
 `MARGIVELLE_DATABASE=var/other.sqlite3` for both the `db` and `run` scripts.
 
 ### Email

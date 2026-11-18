@@ -7,6 +7,7 @@ import CopyButton from "../../components/CopyButton.jsx";
 import Dialog from "../../components/Dialog.jsx";
 import { Notice } from "../../components/Feedback.jsx";
 import { formatWindow, toApiDateTime, toLocalInputValue } from "../../dates.js";
+import { classList } from "./accessCodes.js";
 import ShareForm from "./ShareForm.jsx";
 
 const STEPS = ["Classes", "What to share", "When", "Review"];
@@ -193,9 +194,7 @@ export default function GenerateCodeDialog({ classes, onClose, onFinished }) {
         <dl className="summary">
           <div>
             <dt>Classes</dt>
-            <dd>
-              {code.classes.map((classroom) => classroom.name).join(", ")}
-            </dd>
+            <dd data-cy="summary-classes">{classList(code.classes)}</dd>
           </div>
           <div>
             <dt>Shares</dt>
@@ -382,9 +381,7 @@ export default function GenerateCodeDialog({ classes, onClose, onFinished }) {
           <dl className="summary">
             <div>
               <dt>Classes</dt>
-              <dd>
-                {selectedClasses.map((classroom) => classroom.name).join(", ")}
-              </dd>
+              <dd data-cy="summary-classes">{classList(selectedClasses)}</dd>
             </div>
             <div>
               <dt>Shares</dt>

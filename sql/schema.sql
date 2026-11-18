@@ -1,7 +1,7 @@
 PRAGMA foreign_keys = ON;
 
 -- Schema version for bin/margivelle_db migrate (see sql/migrations).
-PRAGMA user_version = 1;
+PRAGMA user_version = 2;
 
 -- A school. Teachers and administrators belong to exactly one school.
 CREATE TABLE schools (
@@ -21,7 +21,8 @@ CREATE TABLE schools (
 -- cannot create or open classes.
 -- Assumption: an approved teacher's school_id does not change while they own
 -- classes.  A class's school is its teacher's school.
--- failed_code_attempts / last_failed_code_attempt_at limit wrong access codes.
+-- failed_code_attempts / last_failed_code_attempt_at limit wrong access codes;
+-- failed_login_attempts / last_failed_login_at limit wrong passwords.
 -- email_changed_at blocks redeeming codes emailed before an email change.
 -- The remaining columns are the user's own settings.
 CREATE TABLE users (
@@ -33,6 +34,8 @@ CREATE TABLE users (
     school_id INTEGER,
     failed_code_attempts INTEGER NOT NULL DEFAULT 0 CHECK (failed_code_attempts >= 0),
     last_failed_code_attempt_at DATETIME,
+    failed_login_attempts INTEGER NOT NULL DEFAULT 0 CHECK (failed_login_attempts >= 0),
+    last_failed_login_at DATETIME,
     email_changed_at DATETIME,
     avatar_filename TEXT,
     theme TEXT NOT NULL DEFAULT 'system' CHECK (theme IN ('system', 'light', 'dark')),

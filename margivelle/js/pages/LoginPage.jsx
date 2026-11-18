@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 
-import { apiRequest } from "../api.js";
+import { apiRequest, safeNextPath } from "../api.js";
 import { AuthLayout } from "../components/PublicLayout.jsx";
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -22,7 +23,9 @@ export default function LoginPage() {
         method: "POST",
         body: { email, password },
       });
-      navigate("/dashboard", { replace: true });
+      // Back to the page that needed a login, if there was one.
+      const next = safeNextPath(searchParams.get("next"));
+      navigate(next || "/dashboard", { replace: true });
     } catch (err) {
       setError(err.message);
       setBusy(false);

@@ -148,16 +148,9 @@ describe("Appearance and accessibility", () => {
     cy.get("[data-cy=menu-settings]").click();
     cy.location("pathname").should("eq", "/settings/appearance");
     cy.get("[data-cy=settings-profile]").click();
-    cy.get("[data-cy=photo-input]").selectFile(
-      {
-        contents: Cypress.Buffer.from([
-          0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0,
-        ]),
-        fileName: "me.png",
-        mimeType: "image/png",
-      },
-      { force: true },
-    );
+    cy.get("[data-cy=photo-input]").selectFile("tests/fixtures/photo.png", {
+      force: true,
+    });
     cy.contains("Photo updated.").should("exist");
     cy.get(".user-button img").should("exist");
     cy.get("[data-cy=photo-input]").selectFile(

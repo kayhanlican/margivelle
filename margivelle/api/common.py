@@ -71,7 +71,30 @@ def read_json(allowed_fields, required_fields=()):
     if missing:
         flask.abort(400, description=f"Missing fields: {', '.join(sorted(missing))}.")
 
+    for field, value in data.items():
+        if not is_encodable(value):
+            flask.abort(400, description=f"{field} contains invalid characters.")
     return data
+
+
+def is_encodable(value):
+    """Return whether every string in a JSON value is valid Unicode text.
+
+    JSON may contain escaped lone surrogates (an unpaired high or low
+    surrogate) that Python decodes but cannot encode as UTF-8, so they would
+    fail later in password hashing or SQLite.
+    """
+    if isinstance(value, str):
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError:
+            return False
+        return True
+    if isinstance(value, list):
+        return all(is_encodable(item) for item in value)
+    if isinstance(value, dict):
+        return all(is_encodable(k) and is_encodable(v) for k, v in value.items())
+    return True
 
 
 def clean_text(value, field, max_length):
@@ -158,7 +181,12 @@ def clean_api_datetime(value, field):
         flask.abort(400, description=f"{field} must be an ISO 8601 datetime.")
     if parsed.tzinfo is None:
         flask.abort(400, description=f"{field} must include a timezone.")
-    return parsed.astimezone(datetime.UTC).strftime(DB_TIME_FORMAT)
+    try:
+        utc = parsed.astimezone(datetime.UTC)
+    except OverflowError:
+        # Near year 1 or 9999 an offset can push the UTC time out of range.
+        flask.abort(400, description=f"{field} is out of range.")
+    return utc.strftime(DB_TIME_FORMAT)
 
 
 def clean_class_fields(data):

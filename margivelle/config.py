@@ -31,6 +31,12 @@ SESSION_COOKIE_SECURE = False
 MAX_FAILED_CODE_ATTEMPTS = 5
 FAILED_CODE_LOCK_MINUTES = 15
 
+# Wrong passwords work the same way, per account: after MAX_FAILED_LOGIN_ATTEMPTS
+# wrong passwords, each within FAILED_LOGIN_LOCK_MINUTES of the previous one,
+# the account cannot log in until FAILED_LOGIN_LOCK_MINUTES after the last one.
+MAX_FAILED_LOGIN_ATTEMPTS = 5
+FAILED_LOGIN_LOCK_MINUTES = 15
+
 # Email.  By default (development and tests) messages are captured and logged
 # instead of sent.  Set MARGIVELLE_MAIL_SUPPRESS=0 and the SMTP
 # variables to send real email.  Never commit credentials.
@@ -43,7 +49,11 @@ MAIL_PASSWORD = os.environ.get("MARGIVELLE_MAIL_PASSWORD", "")
 MAIL_SENDER = os.environ.get("MARGIVELLE_MAIL_SENDER", "")
 
 # Profile photos are stored as files, not in SQLite.  Uploads larger than
-# MAX_CONTENT_LENGTH are refused by Flask before they reach a route.
-UPLOAD_FOLDER = MARGIVELLE_ROOT / "var" / "uploads"
+# MAX_CONTENT_LENGTH are refused by Flask before they reach a route.  Set
+# MARGIVELLE_UPLOAD_FOLDER to use another folder, so end-to-end tests never
+# write into the development uploads.
+UPLOAD_FOLDER = pathlib.Path(
+    os.environ.get("MARGIVELLE_UPLOAD_FOLDER", MARGIVELLE_ROOT / "var" / "uploads")
+)
 AVATAR_MAX_BYTES = 2 * 1024 * 1024
 MAX_CONTENT_LENGTH = 3 * 1024 * 1024

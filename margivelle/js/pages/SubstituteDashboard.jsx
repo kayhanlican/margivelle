@@ -42,14 +42,6 @@ function SharedTags({ shared }) {
   );
 }
 
-function periods(code) {
-  const list = code.classes
-    .map((classroom) => classroom.period)
-    .filter((period) => period != null);
-  if (list.length === 0) return "";
-  return ` · ${list.length === 1 ? "Period" : "Periods"} ${list.join(", ")}`;
-}
-
 export default function SubstituteDashboard({ user }) {
   const classesApi = useApiData("/api/v1/classes");
   const codesApi = useApiData("/api/v1/access-codes");
@@ -157,10 +149,7 @@ export default function SubstituteDashboard({ user }) {
                 />
                 <div className="window-main">
                   <span className="window-classes">{classNames(code)}</span>
-                  <span className="muted">
-                    {code.teacher_name}
-                    {periods(code)}
-                  </span>
+                  <span className="muted">{code.teacher_name}</span>
                 </div>
                 <div className="window-when">
                   {formatWindow(code.starts_at, code.ends_at)}

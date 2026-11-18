@@ -2,7 +2,7 @@
 // https://docs.cypress.io/guides/references/configuration
 
 import { defineConfig } from "cypress";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import { execFile as execFileCallback } from "node:child_process";
@@ -58,6 +58,12 @@ export default defineConfig({
         // from the directory Cypress was initially run in (the repository root).
         seedDb() {
           const executable = path.join(process.env.PWD, "bin/margivelle_db");
+          // Empty the end-to-end upload folder (see bin/margivelle_test), so
+          // photos uploaded by one test never outlive its database.
+          rmSync(path.join(process.env.PWD, "var/cypress-uploads"), {
+            recursive: true,
+            force: true,
+          });
           // Reset the end-to-end database, never the development one.
           return execFile(executable, ["reset"], {
             cwd: process.env.PWD,

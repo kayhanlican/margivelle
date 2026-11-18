@@ -129,6 +129,22 @@ describe("Access-code page", () => {
       });
   });
 
+  it("tells sections of the same course apart in code summaries", () => {
+    cy.visit("/access-codes");
+    cy.get("[data-cy=open-access-form]").click();
+    // Jordan teaches Mathematics 7 in periods 1 and 3; select both.
+    cy.generateCode("Mathematics 7", ["lesson_plans"]);
+    cy.get("[data-cy=summary-classes]").should(
+      "have.text",
+      "Mathematics 7 · Period 1, Mathematics 7 · Period 3",
+    );
+    cy.get("[data-cy=code-done]").click();
+    cy.get("[data-code=TAYLR-SEED2]").should(
+      "contain",
+      "Mathematics 7 · Period 1, Algebra I · Period 2, Mathematics 7 · Period 3",
+    );
+  });
+
   it("shares an unused code by email from a dialog", () => {
     cy.visit("/access-codes");
     cy.get("[data-code=CPYMX-SEED4] [data-cy=share-code]").click();
@@ -159,5 +175,65 @@ describe("Substitute access windows", () => {
     cy.get("[data-cy=access-window]").first().should("contain", "Active");
     cy.get("[data-cy=access-windows]").should("not.contain", "Revoked");
     cy.get("[data-cy=access-windows]").should("not.contain", "Expired");
+  });
+});
+
+describe("Desktop layout with long names", () => {
+  // The longest class name and room the API accepts, as single words.
+  const LONG_NAME = "Interdisciplinary".repeat(12).slice(0, 200);
+  const LONG_ROOM = "R".repeat(100);
+
+  function shouldNotScrollSideways() {
+    cy.document().should((doc) => {
+      const root = doc.documentElement;
+      expect(root.scrollWidth).to.be.at.most(root.clientWidth);
+    });
+  }
+
+  beforeEach(() => {
+    cy.task("seedDb");
+    cy.login(JORDAN);
+    cy.request("POST", "/api/v1/classes", {
+      name: LONG_NAME,
+      period: 6,
+      room: LONG_ROOM,
+    })
+      .its("body.class_uuid")
+      .as("classUuid");
+  });
+
+  it("wraps a maximum-length class name instead of widening pages", function () {
+    cy.request("POST", "/api/v1/access-codes", {
+      class_uuids: [this.classUuid],
+      starts_at: new Date(Date.now() - 3600e3).toISOString(),
+      ends_at: new Date(Date.now() + 86400e3).toISOString(),
+      shared: {
+        lesson_plans: true,
+        notes: false,
+        roster: false,
+        seating_chart: false,
+      },
+    })
+      .its("body.code")
+      .as("code");
+    for (const path of [
+      "/dashboard",
+      `/classes/${this.classUuid}`,
+      "/access-codes",
+    ]) {
+      cy.visit(path);
+      cy.contains(LONG_NAME.slice(0, 40)).should("be.visible");
+      shouldNotScrollSideways();
+    }
+
+    // The substitute's dashboard lists the class and its access window.
+    cy.logout();
+    cy.login("alex.rivera@example.com");
+    cy.get("@code").then((code) => {
+      cy.request("POST", "/api/v1/access-codes/redeem", { code });
+    });
+    cy.visit("/dashboard");
+    cy.contains(LONG_NAME.slice(0, 40)).should("be.visible");
+    shouldNotScrollSideways();
   });
 });

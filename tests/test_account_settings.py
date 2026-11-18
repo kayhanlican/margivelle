@@ -2,8 +2,11 @@
 
 import datetime
 import io
+import os
 import pathlib
 import sqlite3
+import subprocess
+import sys
 
 import pytest
 from conftest import (
@@ -21,10 +24,11 @@ import margivelle
 from margivelle.api.common import db_time
 
 PASSWORD = "password123"
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
-JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
-WEBP = b"RIFF\x00\x00\x00\x00WEBPVP8 " + b"\x00" * 64
 REPO = pathlib.Path(__file__).resolve().parent.parent
+# Real 1x1 images (tests/fixtures/photo.*).
+PNG = (REPO / "tests/fixtures/photo.png").read_bytes()
+JPEG = (REPO / "tests/fixtures/photo.jpg").read_bytes()
+WEBP = (REPO / "tests/fixtures/photo.webp").read_bytes()
 
 
 def me(client):
@@ -279,6 +283,23 @@ def test_upload_rejects_non_images(client, data, name):
     assert me(client)["avatar_url"] is None
 
 
+@pytest.mark.parametrize(
+    "data",
+    [
+        PNG[:-12],  # PNG cut off before its end chunk
+        b"\xff\xd8\xff\xe0" + b"\x00" * 64,  # JPEG signature, no frame
+        b"RIFF\x00\x00\x00\x00WEBPVP8 " + b"\x00" * 64,  # WebP, no image header
+    ],
+)
+def test_upload_rejects_incomplete_images(client, data):
+    """A file that only starts like an image is refused and not stored."""
+    login(client, TAYLOR)
+    response = upload(client, data, "me.png")
+    assert response.status_code == 400
+    assert "damaged or incomplete" in response.get_json()["message"]
+    assert me(client)["avatar_url"] is None
+
+
 def test_upload_size_limit(client, monkeypatch):
     """Photos over the limit are refused."""
     monkeypatch.setitem(margivelle.app.config, "AVATAR_MAX_BYTES", 32)
@@ -337,11 +358,57 @@ def test_admin_sees_photo_of_requesting_teacher_only_if_allowed(client):
     assert teacher["avatar_url"] is None
 
 
+def test_upload_folder_can_be_set_by_environment(tmp_path):
+    """MARGIVELLE_UPLOAD_FOLDER moves uploads out of the development folder."""
+    folder = tmp_path / "e2e-uploads"
+    printed = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import margivelle; print(margivelle.app.config['UPLOAD_FOLDER'])",
+        ],
+        capture_output=True,
+        check=True,
+        cwd=REPO,
+        env={**os.environ, "MARGIVELLE_UPLOAD_FOLDER": str(folder)},
+        text=True,
+    ).stdout.strip()
+    assert printed == str(folder)
+
+
+def test_browser_tests_use_their_own_upload_folder():
+    """The end-to-end run uploads into a folder that each test empties."""
+    script = (REPO / "bin/margivelle_test").read_text()
+    seed_task = (REPO / "cypress.config.js").read_text()
+    assert "export MARGIVELLE_UPLOAD_FOLDER=var/cypress-uploads" in script
+    assert '"var/cypress-uploads"' in seed_task
+
+
 # Migration ------------------------------------------------------------------
+
+MIGRATIONS = sorted((REPO / "sql/migrations").glob("*.sql"))
+
+
+def apply_migrations(connection):
+    """Apply every migration in order, as bin/margivelle_db migrate does."""
+    for migration in MIGRATIONS:
+        connection.executescript(migration.read_text())
+
+
+def test_migrations_upgrade_previous_schema_to_current_version(tmp_path):
+    """Migrating the previous schema reaches schema.sql's version."""
+    fresh = sqlite3.connect(tmp_path / "fresh.sqlite3")
+    fresh.executescript((REPO / "sql/schema.sql").read_text())
+    migrated = sqlite3.connect(tmp_path / "migrated.sqlite3")
+    migrated.executescript((REPO / "tests/fixtures/schema_v1.sql").read_text())
+    apply_migrations(migrated)
+    version = "PRAGMA user_version"
+    assert migrated.execute(version).fetchone() == fresh.execute(version).fetchone()
+    assert fresh.execute(version).fetchone()[0] == len(MIGRATIONS)
 
 
 def test_migration_preserves_existing_data(tmp_path):
-    """Migration 1 upgrades the previous schema without losing data."""
+    """The migrations upgrade the previous schema without losing data."""
     path = tmp_path / "old.sqlite3"
     connection = sqlite3.connect(path)
     connection.executescript((REPO / "tests/fixtures/schema_v1.sql").read_text())
@@ -350,9 +417,7 @@ def test_migration_preserves_existing_data(tmp_path):
         "SELECT user_id, email, role, school_id, password_hash FROM users ORDER BY 1"
     ).fetchall()
     before_classes = connection.execute("SELECT COUNT(*) FROM classes").fetchone()
-    connection.executescript(
-        (REPO / "sql/migrations/001_school_access_settings.sql").read_text()
-    )
+    apply_migrations(connection)
     connection.execute("PRAGMA foreign_keys = ON")
     after_users = connection.execute(
         "SELECT user_id, email, role, school_id, password_hash FROM users ORDER BY 1"
@@ -361,12 +426,12 @@ def test_migration_preserves_existing_data(tmp_path):
     assert (
         connection.execute("SELECT COUNT(*) FROM classes").fetchone() == before_classes
     )
-    assert connection.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == len(MIGRATIONS)
     assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
     # Defaults for the new columns, and teachers may now lack a school.
     assert connection.execute(
-        "SELECT DISTINCT theme, show_photo FROM users"
-    ).fetchall() == [("system", 1)]
+        "SELECT DISTINCT theme, show_photo, failed_login_attempts FROM users"
+    ).fetchall() == [("system", 1, 0)]
     connection.execute(
         "INSERT INTO users (fullname, email, password_hash, role) "
         "VALUES ('T', 't@example.com', 'x', 'teacher')"
@@ -394,9 +459,7 @@ def test_new_schema_matches_migrated_schema(tmp_path):
     fresh.executescript((REPO / "sql/schema.sql").read_text())
     migrated = sqlite3.connect(tmp_path / "migrated.sqlite3")
     migrated.executescript((REPO / "tests/fixtures/schema_v1.sql").read_text())
-    migrated.executescript(
-        (REPO / "sql/migrations/001_school_access_settings.sql").read_text()
-    )
+    apply_migrations(migrated)
     fresh_columns = columns(fresh)
     migrated_columns = columns(migrated)
     for table, names in fresh_columns.items():

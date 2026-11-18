@@ -227,4 +227,17 @@ def delete_class(class_uuid):
         connection.execute(
             "DELETE FROM classes WHERE class_id = ?", (classroom["class_id"],)
         )
+        # A code whose every class is gone shares nothing; revoke it so it
+        # cannot be redeemed and shows as revoked in the teacher's list.
+        connection.execute(
+            """
+            UPDATE access_codes SET revoked_at = CURRENT_TIMESTAMP
+            WHERE teacher_id = ? AND revoked_at IS NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM access_code_classes
+                WHERE access_code_classes.access_code_id = access_codes.access_code_id
+              )
+            """,
+            (user["user_id"],),
+        )
     return "", 204

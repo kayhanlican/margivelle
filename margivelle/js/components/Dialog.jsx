@@ -5,6 +5,11 @@ import { X } from "lucide-react";
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+// Open overlays, oldest first.  Only the topmost one answers Escape and Tab,
+// so a dialog opened over another (such as the log-in dialog over an
+// editor) never closes the one underneath.
+const openOverlays = [];
+
 // Full-screen layer for every dialog.  Rendered on <body> so no page layout
 // can affect it.  Moves focus into the dialog, keeps Tab inside it, closes on
 // Escape, locks page scrolling, and returns focus to the opener on close.
@@ -30,6 +35,8 @@ export function Overlay({
   useEffect(() => {
     const opener = document.activeElement;
     const panel = panelRef.current;
+    const token = {};
+    openOverlays.push(token);
     document.body.classList.add("has-dialog");
 
     const preferred =
@@ -40,6 +47,7 @@ export function Overlay({
     (preferred ?? panel).focus();
 
     function handleKeyDown(event) {
+      if (openOverlays[openOverlays.length - 1] !== token) return;
       if (event.key === "Escape" && !busyRef.current) {
         event.stopPropagation();
         closeRef.current();
@@ -61,7 +69,10 @@ export function Overlay({
     document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
-      document.body.classList.remove("has-dialog");
+      openOverlays.splice(openOverlays.indexOf(token), 1);
+      if (openOverlays.length === 0) {
+        document.body.classList.remove("has-dialog");
+      }
       opener?.focus?.();
     };
   }, []);

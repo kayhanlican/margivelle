@@ -1,11 +1,12 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { TriangleAlert } from "lucide-react";
 
-import { useApiData } from "../api.js";
+import { SESSION_EXPIRED_EVENT, useApiData } from "../api.js";
 import { applyPreferences } from "../preferences.js";
 import AppShell from "./AppShell.jsx";
 import { LoadingRows, PageState } from "./Feedback.jsx";
+import SessionExpiredDialog from "./SessionExpiredDialog.jsx";
 
 // Loads the logged-in user and renders children(user, onUserChange) inside
 // the app shell.  The account's saved appearance settings are applied once
@@ -20,9 +21,19 @@ export default function SignedIn({ roles, requireSchool = false, children }) {
     setData,
   } = useApiData("/api/v1/accounts/sessions/me");
 
+  const [sessionExpired, setSessionExpired] = useState(false);
+
   useEffect(() => {
     if (user) applyPreferences(user.preferences);
   }, [user]);
+
+  // A change refused because the session ended: ask to log in again here
+  // instead of leaving the page (see apiRequest).
+  useEffect(() => {
+    const expire = () => setSessionExpired(true);
+    window.addEventListener(SESSION_EXPIRED_EVENT, expire);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, expire);
+  }, []);
 
   if (error) {
     return (
@@ -55,6 +66,16 @@ export default function SignedIn({ roles, requireSchool = false, children }) {
   return (
     <AppShell user={user} onUserChange={setData}>
       {children(user, setData)}
+      {sessionExpired && (
+        <SessionExpiredDialog
+          user={user}
+          onLoggedIn={(me) => {
+            setData(me);
+            setSessionExpired(false);
+          }}
+          onClose={() => setSessionExpired(false)}
+        />
+      )}
     </AppShell>
   );
 }

@@ -3,7 +3,7 @@
 import datetime
 import sqlite3
 
-from conftest import JORDAN, login
+from conftest import JORDAN, login, query_one, run_sql
 from werkzeug.security import check_password_hash
 
 import margivelle
@@ -107,3 +107,53 @@ def test_expired_session_is_rejected_and_deleted(client):
     with sqlite3.connect(db_path) as connection:
         (count,) = connection.execute("SELECT COUNT(*) FROM sessions").fetchone()
     assert count == 0
+
+
+# Wrong-password lock -------------------------------------------------------
+
+
+def wrong_passwords(client, count, email=JORDAN):
+    """Try count wrong passwords and return the last response."""
+    for _ in range(count):
+        response = login(client, email, "wrong-password")
+    return response
+
+
+def test_login_lock_is_per_account(client):
+    """A locked account does not affect other accounts."""
+    wrong_passwords(client, 5)
+    assert login(client, "taylor.brooks@example.com").status_code == 200
+
+
+def test_login_lock_clears_after_fifteen_minutes(client):
+    """The lock ends 15 minutes after the last wrong password."""
+    wrong_passwords(client, 5)
+    run_sql(
+        "UPDATE users SET last_failed_login_at = ? WHERE email = ?",
+        (db_time(-datetime.timedelta(minutes=16)), JORDAN),
+    )
+    assert login(client, JORDAN).status_code == 200
+
+
+def test_login_quiet_gap_restarts_count(client):
+    """A gap of 15 minutes or more starts the count again at 1."""
+    wrong_passwords(client, 4)
+    run_sql(
+        "UPDATE users SET last_failed_login_at = ? WHERE email = ?",
+        (db_time(-datetime.timedelta(minutes=15)), JORDAN),
+    )
+    wrong_passwords(client, 1)
+    attempts = query_one(
+        "SELECT failed_login_attempts FROM users WHERE email = ?", (JORDAN,)
+    )[0]
+    assert attempts == 1
+
+
+def test_login_success_resets_count(client):
+    """A successful login resets the wrong-password counter."""
+    wrong_passwords(client, 4)
+    assert login(client, JORDAN).status_code == 200
+    attempts = query_one(
+        "SELECT failed_login_attempts FROM users WHERE email = ?", (JORDAN,)
+    )[0]
+    assert attempts == 0

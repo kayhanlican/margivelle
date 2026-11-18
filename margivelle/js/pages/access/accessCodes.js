@@ -22,10 +22,19 @@ export function Status({ status, label }) {
   );
 }
 
-// Names of the classes a code covers.
+// A class as it appears among several: the period tells apart sections of
+// the same course ("Mathematics 7 · Period 1").
+export function classLabel(classroom) {
+  return classroom.period != null
+    ? `${classroom.name} · Period ${classroom.period}`
+    : classroom.name;
+}
+
+export function classList(classes) {
+  return classes.map(classLabel).join(", ");
+}
+
+// The classes a code covers.
 export function classNames(code) {
-  return (
-    code.classes.map((classroom) => classroom.name).join(", ") ||
-    "No classes (deleted)"
-  );
+  return classList(code.classes) || "No classes (deleted)";
 }

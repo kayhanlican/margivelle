@@ -1,10 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
 
+// Fired when a change is refused because the session ended; SignedIn answers
+// it with a log-in dialog so nothing typed on the page is lost.
+export const SESSION_EXPIRED_EVENT = "margivelle:session-expired";
+
+// Returns the path to come back to after logging in, or "" if it is not a
+// path on this site (so ?next= cannot send anyone elsewhere).
+export function safeNextPath(value) {
+  return typeof value === "string" && /^\/(?![/\\])/.test(value) ? value : "";
+}
+
 // apiRequest() is the only place the frontend calls fetch().
 //
 // It sends JSON, returns the parsed JSON response (null for 204), and throws
 // an Error with the server's message on failure.  A 401 means the session is
-// missing or expired, so the browser goes to the login page.  (A failed login
+// missing or expired.  Loading a page then goes to the login page and comes
+// back afterwards; a change (POST, PATCH, DELETE) keeps the page as it is and
+// asks the user to log in again, so unsaved work survives.  (A failed login
 // is 403, so the login page can show its own error.)
 export async function apiRequest(path, { method = "GET", body } = {}) {
   const options = { method, credentials: "same-origin" };
@@ -23,8 +35,13 @@ export async function apiRequest(path, { method = "GET", body } = {}) {
   }
 
   if (response.status === 401) {
-    window.location.assign("/login");
-    throw new Error("Please log in.");
+    if (method === "GET") {
+      const here = window.location.pathname + window.location.search;
+      window.location.assign(`/login?next=${encodeURIComponent(here)}`);
+      throw new Error("Please log in.");
+    }
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    throw new Error("Your session expired. Log in again, then save.");
   }
   if (response.status === 204) {
     return null;

@@ -1,5 +1,7 @@
 """Tests for the schema's constraints and the transaction rule."""
 
+import pathlib
+import re
 import sqlite3
 
 import pytest
@@ -123,3 +125,16 @@ def test_write_without_with_block_is_not_saved(client):  # noqa: ARG001
         0
     ]
     assert count == 0
+
+
+def test_readme_tour_accounts_exist_in_fresh_database(client):  # noqa: ARG001
+    """Every account in the README tour exists in a fresh demo database.
+
+    Migrating an older database does not add newer demo accounts (README,
+    Database); a fresh one must have all of them.
+    """
+    readme = (pathlib.Path(__file__).resolve().parent.parent / "README.md").read_text()
+    tour = re.findall(r"^\| `([^`]+@example\.com)` \|", readme, re.M)
+    assert len(tour) >= 6
+    for email in tour:
+        assert query_one("SELECT 1 FROM users WHERE email = ?", (email,)), email

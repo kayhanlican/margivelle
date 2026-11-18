@@ -39,6 +39,71 @@ def image_extension(data):
     return None
 
 
+# JPEG start-of-frame markers, which carry the image size (C4, C8 and CC are
+# other segment types in the same range).
+JPEG_FRAME_MARKERS = set(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
+JPEG_START_OF_SCAN = 0xDA
+
+
+def png_size(data):
+    """Width and height from a PNG that has its header and end chunk."""
+    if data[12:16] != b"IHDR" or data[-8:-4] != b"IEND":
+        return None
+    return int.from_bytes(data[16:20]), int.from_bytes(data[20:24])
+
+
+def jpeg_size(data):
+    """Width and height from the first JPEG start-of-frame segment."""
+    i = 2
+    while i + 4 <= len(data):
+        if data[i] != 0xFF:  # noqa: PLR2004 (marker prefix)
+            return None
+        marker = data[i + 1]
+        if marker == 0xFF:  # noqa: PLR2004 (fill byte)
+            i += 1
+            continue
+        if marker == JPEG_START_OF_SCAN:
+            return None  # image data before any size: not a valid JPEG
+        length = int.from_bytes(data[i + 2 : i + 4])
+        if marker in JPEG_FRAME_MARKERS:
+            frame = data[i + 5 : i + 9]
+            if len(frame) < 4:  # noqa: PLR2004 (height and width)
+                return None
+            return int.from_bytes(frame[2:4]), int.from_bytes(frame[0:2])
+        i += 2 + length
+    return None
+
+
+def webp_size(data):
+    """Width and height from a WebP's first chunk (VP8, VP8L, or VP8X)."""
+    chunk = data[12:16]
+    if chunk == b"VP8 " and data[23:26] == b"\x9d\x01\x2a":
+        return (
+            int.from_bytes(data[26:28], "little") & 0x3FFF,
+            int.from_bytes(data[28:30], "little") & 0x3FFF,
+        )
+    if chunk == b"VP8L" and data[20:21] == b"\x2f" and len(data) >= 25:  # noqa: PLR2004
+        bits = int.from_bytes(data[21:25], "little")
+        return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
+    if chunk == b"VP8X" and len(data) >= 30:  # noqa: PLR2004
+        return (
+            int.from_bytes(data[24:27], "little") + 1,
+            int.from_bytes(data[27:30], "little") + 1,
+        )
+    return None
+
+
+def has_image_size(data, extension):
+    """Return whether the file's header gives a real, nonzero image size.
+
+    The signature alone (image_extension) is not enough: a file can start like
+    a PNG and contain nothing else.  This reads the size from each format's
+    header; it does not decode the pixels.
+    """
+    size = {"png": png_size, "jpg": jpeg_size, "webp": webp_size}[extension](data)
+    return size is not None and size[0] > 0 and size[1] > 0
+
+
 def remove_file(filename):
     """Delete a stored photo if it exists."""
     if filename and AVATAR_NAME.match(filename):
@@ -68,6 +133,11 @@ def upload_avatar():
     extension = image_extension(data)
     if extension is None:
         flask.abort(400, description="Photos must be PNG, JPEG, or WebP images.")
+    if not has_image_size(data, extension):
+        flask.abort(
+            400,
+            description="This photo looks damaged or incomplete. Choose another file.",
+        )
 
     filename = f"{secrets.token_hex(16)}.{extension}"
     (avatar_folder() / filename).write_bytes(data)

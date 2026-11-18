@@ -132,6 +132,24 @@ svg {
 }
 
 /* Small caps label that sits above titles ("eyebrow"). */
+/* Names and rooms that people type (a class name may be one 200-character
+   word) wrap anywhere instead of widening the page.  "anywhere", unlike
+   "break-word", also lets grid and flex columns shrink below the word. */
+.page-title,
+.page-meta,
+.eyebrow,
+.register-name,
+.register-sub,
+.code-row-classes,
+.window-classes,
+.choice-title,
+.dialog-title,
+.table-primary,
+.summary dd,
+.code-summary-classes {
+    overflow-wrap: anywhere;
+}
+
 .eyebrow {
     display: block;
     color: var(--ink-3);

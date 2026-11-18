@@ -24,6 +24,7 @@ from margivelle.api.common import (
     clean_bool,
     clean_email,
     clean_text,
+    db_time,
     read_json,
     to_api_datetime,
 )
@@ -105,7 +106,11 @@ def check_current_password(connection, user, password):
 
 
 def clean_new_password(value):
-    """Return a new password of at least PASSWORD_MIN_LENGTH characters."""
+    """Return a new password of at least PASSWORD_MIN_LENGTH characters.
+
+    It may not be only whitespace.  The password is stored exactly as typed;
+    nothing is trimmed.
+    """
     if not isinstance(value, str) or len(value) < PASSWORD_MIN_LENGTH:
         flask.abort(
             400,
@@ -113,6 +118,8 @@ def clean_new_password(value):
                 f"Passwords must be at least {PASSWORD_MIN_LENGTH} characters."
             ),
         )
+    if not value.strip():
+        flask.abort(400, description="Passwords cannot be only spaces.")
     return value
 
 
@@ -192,15 +199,56 @@ def login():
 
     connection = margivelle.model.get_db()
     user = connection.execute(
-        "SELECT user_id, password_hash FROM users WHERE email = ?",
+        """
+        SELECT user_id, password_hash, failed_login_attempts, last_failed_login_at
+        FROM users WHERE email = ?
+        """,
         (email.strip(),),
     ).fetchone()
     # A failed login is 403, never 401, so the frontend does not treat it as
     # an expired session.
-    if user is None or not password_matches(user["password_hash"], password):
+    if user is None:
+        flask.abort(403, description="Wrong email or password.")
+
+    # Checked before the password, so a locked account refuses even the
+    # right one until the lock ends.
+    config = margivelle.app.config
+    lock_minutes = config["FAILED_LOGIN_LOCK_MINUTES"]
+    cutoff = db_time(-datetime.timedelta(minutes=lock_minutes))
+    recent_failure = (
+        user["last_failed_login_at"] is not None
+        and user["last_failed_login_at"] > cutoff
+    )
+    if recent_failure and (
+        user["failed_login_attempts"] >= config["MAX_FAILED_LOGIN_ATTEMPTS"]
+    ):
+        flask.abort(
+            429,
+            description=(
+                f"Too many failed attempts. Try again in {lock_minutes} minutes."
+            ),
+        )
+
+    if not password_matches(user["password_hash"], password):
+        # Count from 1 again after a quiet period, like wrong access codes.
+        attempts = user["failed_login_attempts"] + 1 if recent_failure else 1
+        with connection:
+            connection.execute(
+                """
+                UPDATE users
+                SET failed_login_attempts = ?,
+                    last_failed_login_at = CURRENT_TIMESTAMP
+                WHERE user_id = ?
+                """,
+                (attempts, user["user_id"]),
+            )
         flask.abort(403, description="Wrong email or password.")
 
     with connection:
+        connection.execute(
+            "UPDATE users SET failed_login_attempts = 0 WHERE user_id = ?",
+            (user["user_id"],),
+        )
         connection.execute(
             "DELETE FROM sessions WHERE session_id = ?",
             (flask.request.cookies.get("session_id"),),
