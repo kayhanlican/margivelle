@@ -1,614 +1,255 @@
-import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { CalendarClock, ChevronRight, KeyRound, School } from "lucide-react";
+
+import { apiRequest, useApiData } from "../api.js";
+import { SHARE_CATEGORIES } from "../categories.js";
+import { EmptyState, LoadingRows, Notice } from "../components/Feedback.jsx";
+import PageHeader from "../components/PageHeader.jsx";
 import {
-  GraduationCap,
-  LayoutDashboard,
-  KeyRound,
-  School,
-  BookOpen,
-  ClipboardList,
-  LogOut,
-  ArrowRight,
-  Clock3,
-  UserRound,
-  RefreshCw,
-  CheckCircle2,
-} from "lucide-react";
+  formatDateTime,
+  formatToday,
+  formatUntil,
+  formatWindow,
+  greeting,
+} from "../dates.js";
+import { Status, classNames } from "./access/accessCodes.js";
 
-function parseUtc(value) {
-  if (!value) return null;
-
-  // SQLite stores UTC timestamps without timezone suffixes.
-  const iso = value.includes("T") ? value : value.replace(" ", "T");
-
-  const date = new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(iso) ? iso : `${iso}Z`);
-
-  return Number.isNaN(date.getTime()) ? null : date;
+// Only windows that give access now or later: active first (ending soonest
+// first), then upcoming by start time.  Expired and revoked codes are never
+// shown here; the server enforces access either way.
+export function accessWindows(codes) {
+  const active = codes
+    .filter((code) => code.status === "active")
+    .sort((a, b) => a.ends_at.localeCompare(b.ends_at));
+  const upcoming = codes
+    .filter((code) => code.status === "scheduled")
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  return [...active, ...upcoming];
 }
 
-function formatDateTime(value) {
-  const date = parseUtc(value);
-
-  if (!date) return "Unknown";
-
-  return date.toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZoneName: "short",
-  });
+function SharedTags({ shared }) {
+  return (
+    <span className="tag-list">
+      {SHARE_CATEGORIES.filter(({ key }) => shared[key]).map(
+        ({ key, label }) => (
+          <span className="tag" key={key}>
+            {label}
+          </span>
+        ),
+      )}
+    </span>
+  );
 }
 
-function getWindowStatus(window, now = new Date()) {
-  if (window.revoked_at) return "Revoked";
-
-  const start = parseUtc(window.access_starts_at);
-  const end = parseUtc(window.access_ends_at);
-
-  if (!start || !end) return "Unknown";
-  if (now >= end) return "Expired";
-  if (now < start) return "Upcoming";
-
-  return "Active";
+function periods(code) {
+  const list = code.classes
+    .map((classroom) => classroom.period)
+    .filter((period) => period != null);
+  if (list.length === 0) return "";
+  return ` · ${list.length === 1 ? "Period" : "Periods"} ${list.join(", ")}`;
 }
 
 export default function SubstituteDashboard({ user }) {
-  const navigate = useNavigate();
+  const classesApi = useApiData("/api/v1/classes");
+  const codesApi = useApiData("/api/v1/access-codes");
 
-  const [error, setError] = useState("");
-  const [accessError, setAccessError] = useState("");
-  const [accessSuccess, setAccessSuccess] = useState("");
+  const classes = classesApi.data ?? [];
+  const windows = accessWindows(codesApi.data ?? []);
+  const upcomingCount = windows.filter(
+    (code) => code.status === "scheduled",
+  ).length;
 
-  const [classes, setClasses] = useState([]);
-  const [classDetails, setClassDetails] = useState({});
-  const [accessWindows, setAccessWindows] = useState([]);
-
-  const [loading, setLoading] = useState(true);
-  const [redeeming, setRedeeming] = useState(false);
-  const [accessCode, setAccessCode] = useState("");
-
-  const loadDashboard = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-
-    try {
-      const [classesResponse, windowsResponse] = await Promise.all([
-        fetch("/api/v1/classes"),
-        fetch("/api/v1/access-codes/mine"),
-      ]);
-
-      if (!classesResponse.ok) {
-        throw new Error("Unable to load your classrooms.");
-      }
-
-      if (!windowsResponse.ok) {
-        throw new Error("Unable to load your access windows.");
-      }
-
-      const classesData = await classesResponse.json();
-      const windowsData = await windowsResponse.json();
-
-      const accessibleClasses = classesData.classes ?? [];
-
-      // Keep the existing lesson-plan count working.
-      // Classroom details themselves are displayed on ClassroomPage.
-      const detailResults = await Promise.all(
-        accessibleClasses.map(async (classroom) => {
-          try {
-            const response = await fetch(
-              `/api/v1/classes/${classroom.class_id}`,
-            );
-
-            if (!response.ok) return null;
-
-            return await response.json();
-          } catch {
-            return null;
-          }
-        }),
-      );
-
-      const details = {};
-
-      accessibleClasses.forEach((classroom, index) => {
-        if (detailResults[index]) {
-          details[classroom.class_id] = detailResults[index];
-        }
-      });
-
-      setClasses(accessibleClasses);
-      setClassDetails(details);
-      setAccessWindows(windowsData.access_windows ?? []);
-      setError("");
-    } catch (err) {
-      if (!silent) {
-        setError(err.message || "Unable to load dashboard.");
-      }
-    } finally {
-      if (!silent) setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadDashboard();
-
-    // Refresh access windows and available classrooms every minute.
-    const interval = setInterval(() => {
-      loadDashboard(true);
-    }, 60000);
-
-    return () => clearInterval(interval);
-  }, [loadDashboard]);
-
-  async function handleLogout() {
-    try {
-      const response = await fetch("/api/v1/accounts/sessions", {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        setError("Unable to log out.");
-        return;
-      }
-
-      navigate("/login", { replace: true });
-    } catch {
-      setError("Unable to connect to the server.");
-    }
+  function reload() {
+    classesApi.reload();
+    codesApi.reload();
   }
-
-  function handleOpenClass(classUuid) {
-    if (!classUuid) {
-      setError("This classroom does not have a UUID yet.");
-      return;
-    }
-
-    navigate(`/classes/${classUuid}`);
-  }
-
-  async function handleRedeemCode(event) {
-    event.preventDefault();
-
-    setAccessError("");
-    setAccessSuccess("");
-
-    const code = accessCode.trim().toUpperCase();
-
-    if (!code) {
-      setAccessError("Enter an access code.");
-      return;
-    }
-
-    setRedeeming(true);
-
-    try {
-      const response = await fetch("/api/v1/access-codes/redeem", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ code }),
-      });
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(data.message || "Unable to redeem access code.");
-      }
-
-      setAccessCode("");
-
-      setAccessSuccess(
-        `Access granted for ${data.class_ids.length} classroom(s). ` +
-          "Your classrooms will be available during the assigned access window.",
-      );
-
-      await loadDashboard(true);
-    } catch (err) {
-      setAccessError(err.message || "Unable to redeem access code.");
-    } finally {
-      setRedeeming(false);
-    }
-  }
-
-  const now = new Date();
-
-  const activeWindows = accessWindows.filter(
-    (window) => getWindowStatus(window, now) === "Active",
-  );
-
-  const upcomingWindows = accessWindows.filter(
-    (window) => getWindowStatus(window, now) === "Upcoming",
-  );
-
-  const lessonPlanCount = Object.values(classDetails).reduce(
-    (total, detail) => total + (detail.lesson_plans?.length ?? 0),
-    0,
-  );
 
   return (
-    <div className="sub-dashboard">
-      {/* Sidebar */}
-      <aside className="sub-sidebar">
-        <div className="sub-brand">
-          <GraduationCap size={28} />
-          <span>Substitute Handoff</span>
-        </div>
+    <>
+      <PageHeader
+        eyebrow={formatToday()}
+        title={`${greeting()}, ${user.fullname.split(" ")[0]}`}
+        description="Redeem the code a teacher gave you, then open the classrooms they shared."
+      />
 
-        <div className="sub-sidebar-label">WORKSPACE</div>
+      {(classesApi.error || codesApi.error) && (
+        <Notice tone="error">{classesApi.error || codesApi.error}</Notice>
+      )}
 
-        <nav className="sub-nav">
-          <a href="#overview" className="sub-nav-active">
-            <LayoutDashboard size={19} />
-            Dashboard
-          </a>
+      <RedeemForm onRedeemed={reload} />
 
-          <a href="#classroom-access">
-            <KeyRound size={19} />
-            Classroom Access
-          </a>
-
-          <a href="#my-classrooms">
-            <School size={19} />
-            My Classrooms
-          </a>
-
-          <a href="#resources">
-            <BookOpen size={19} />
-            Resources
-          </a>
-        </nav>
-
-        <div className="sub-sidebar-bottom">
-          <div className="sub-profile">
-            <div className="sub-avatar">
-              <UserRound size={21} />
-            </div>
-
-            <div className="sub-profile-info">
-              <strong>{user.fullname}</strong>
-              <span>Substitute Teacher</span>
-            </div>
-          </div>
-
-          <button type="button" className="sub-logout" onClick={handleLogout}>
-            <LogOut size={18} />
-            Log Out
-          </button>
-        </div>
-      </aside>
-
-      {/* Main Content */}
-      <main className="sub-main" id="overview">
-        <header className="sub-topbar">
+      <section className="section" id="classrooms">
+        <div className="section-header">
           <div>
-            <span className="sub-eyebrow">SUBSTITUTE WORKSPACE</span>
-
-            <h1>Welcome, {user.fullname}!</h1>
-
-            <p>Everything you need for a successful day in the classroom.</p>
-          </div>
-
-          <div className="sub-topbar-profile">
-            <UserRound size={20} />
-            <span>{user.fullname}</span>
-          </div>
-        </header>
-
-        {error && (
-          <p className="sub-error" role="alert">
-            {error}
-          </p>
-        )}
-
-        {/* Overview Statistics */}
-        <section className="sub-stats">
-          <div className="sub-stat-card">
-            <div className="sub-stat-icon">
-              <School size={23} />
-            </div>
-
-            <span>My Classrooms</span>
-
-            <strong>{loading ? "—" : classes.length}</strong>
-
-            <small>Classrooms you can access now</small>
-          </div>
-
-          <div className="sub-stat-card">
-            <div className="sub-stat-icon">
-              <BookOpen size={23} />
-            </div>
-
-            <span>Lesson Plans</span>
-
-            <strong>{loading ? "—" : lessonPlanCount}</strong>
-
-            <small>Currently accessible lesson plans</small>
-          </div>
-
-          <div className="sub-stat-card">
-            <div className="sub-stat-icon">
-              <Clock3 size={23} />
-            </div>
-
-            <span>Active Access Windows</span>
-
-            <strong>{loading ? "—" : activeWindows.length}</strong>
-
-            <small>{upcomingWindows.length} upcoming access window(s)</small>
-          </div>
-        </section>
-
-        {/* Classroom Access */}
-        <section className="sub-section" id="classroom-access">
-          <div className="sub-section-heading">
-            <div>
-              <h2>Classroom Access</h2>
-
-              <p>Use a teacher-provided access code to join a classroom.</p>
-            </div>
-          </div>
-
-          <div className="sub-access-card">
-            <div className="sub-access-heading">
-              <div className="sub-access-icon">
-                <KeyRound size={24} />
-              </div>
-
-              <div>
-                <h3>Enter an Access Code</h3>
-
-                <p>Your teacher will provide a code for your assignment.</p>
-              </div>
-            </div>
-
-            <form className="sub-access-form" onSubmit={handleRedeemCode}>
-              <input
-                type="text"
-                placeholder="Enter classroom access code"
-                aria-label="Classroom access code"
-                autoComplete="off"
-                value={accessCode}
-                onChange={(event) => setAccessCode(event.target.value)}
-                disabled={redeeming}
-                required
-              />
-
-              <button type="submit" disabled={redeeming || !accessCode.trim()}>
-                {redeeming ? "Joining..." : "Join Classroom"}
-                <ArrowRight size={18} />
-              </button>
-            </form>
-
-            {accessError && (
-              <p className="sub-error" role="alert">
-                {accessError}
-              </p>
-            )}
-
-            {accessSuccess && (
-              <div className="sub-success" role="status">
-                <CheckCircle2 size={19} />
-                <span>{accessSuccess}</span>
-              </div>
-            )}
-
-            <p className="sub-access-note">
-              Each access code can be redeemed once. Classroom access is
-              available only during the dates and times specified by the
-              teacher.
+            <h2 className="section-title">Classrooms open to you</h2>
+            <p className="section-description">
+              You can see only what each teacher chose to share.
             </p>
           </div>
-        </section>
-
-        {/* Access Windows */}
-        {accessWindows.length > 0 && (
-          <section className="sub-section">
-            <div className="sub-section-heading">
-              <div>
-                <h2>My Access Windows</h2>
-
-                <p>
-                  View current and upcoming classroom access granted by
-                  teachers.
-                </p>
-              </div>
-            </div>
-
-            <div className="sub-windows-list">
-              {accessWindows.map((window) => {
-                const status = getWindowStatus(window, now);
-
-                return (
-                  <div className="sub-window-card" key={window.access_code_id}>
-                    <div className="sub-window-heading">
-                      <div>
-                        <h3>
-                          {status === "Active"
-                            ? "Current Classroom Access"
-                            : status === "Upcoming"
-                              ? "Upcoming Classroom Access"
-                              : status === "Expired"
-                                ? "Past Classroom Access"
-                                : "Classroom Access"}
-                        </h3>
-
-                        <span>{window.classes.length} classroom(s)</span>
-                      </div>
-
-                      <span
-                        className={`sub-window-status sub-status-${status.toLowerCase()}`}
-                      >
-                        {status}
-                      </span>
-                    </div>
-
-                    <div className="sub-window-teacher">
-                      <UserRound size={18} aria-hidden="true" />
-                      <div>
-                        <span>Teacher</span>
-                        <strong>
-                          {window.teacher_name || "Unknown teacher"}
-                        </strong>
-                      </div>
-                    </div>
-
-                    <div className="sub-window-dates">
-                      <div>
-                        <span>Access Starts</span>
-
-                        <strong>
-                          {formatDateTime(window.access_starts_at)}
-                        </strong>
-                      </div>
-
-                      <div>
-                        <span>Access Ends</span>
-
-                        <strong>{formatDateTime(window.access_ends_at)}</strong>
-                      </div>
-                    </div>
-
-                    <div className="sub-window-classes">
-                      {window.classes.map((classroom) => (
-                        <span key={classroom.class_id}>
-                          {classroom.name}
-
-                          {classroom.period != null
-                            ? ` · Period ${classroom.period}`
-                            : ""}
-                        </span>
-                      ))}
-                    </div>
-
-                    {status === "Upcoming" && (
-                      <p className="sub-window-note">
-                        Your access has been granted, but classroom materials
-                        will become available when this window starts.
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+        </div>
+        {classesApi.data === null && <LoadingRows />}
+        {classesApi.data !== null && classes.length === 0 && (
+          <EmptyState icon={School} title="No classrooms open right now">
+            {upcomingCount > 0
+              ? "Your upcoming access appears here when its window begins."
+              : "Redeem an access code above to open a teacher's classroom."}
+          </EmptyState>
         )}
-
-        {/* My Classrooms */}
-        <section className="sub-section" id="my-classrooms">
-          <div className="sub-section-heading">
-            <div>
-              <h2>My Classrooms</h2>
-
-              <p>View classrooms currently shared with you by teachers.</p>
-            </div>
-
-            <button
-              type="button"
-              className="sub-refresh-button"
-              onClick={() => loadDashboard()}
-              disabled={loading}
-            >
-              <RefreshCw size={16} />
-              Refresh
-            </button>
-          </div>
-
-          {loading ? (
-            <p>Loading classrooms...</p>
-          ) : classes.length === 0 ? (
-            <div className="sub-empty-state">
-              <div className="sub-empty-icon">
-                <School size={29} />
-              </div>
-
-              <h3>No classrooms currently available</h3>
-
-              <p>
-                {upcomingWindows.length > 0
-                  ? "You have upcoming classroom access. Your classrooms will appear here when the access window begins."
-                  : "Enter a teacher-provided access code to receive classroom access."}
-              </p>
-            </div>
-          ) : (
-            <div className="sub-class-grid">
-              {classes.map((classroom) => (
-                <button
-                  type="button"
-                  className="sub-class-card"
-                  key={classroom.class_id}
-                  onClick={() => handleOpenClass(classroom.class_uuid)}
+        {classes.length > 0 && (
+          <ul className="ledger register">
+            {classes.map((classroom) => (
+              <li key={classroom.class_uuid}>
+                <Link
+                  className="ledger-link register-row register-row--substitute"
+                  to={`/classes/${classroom.class_uuid}`}
+                  data-cy="class-card"
                 >
-                  <div className="sub-class-card-top">
-                    <School size={24} />
-                    <ArrowRight size={18} />
-                  </div>
+                  <span className="register-period">
+                    <span className="register-period-label">Period</span>
+                    {classroom.period ?? "—"}
+                  </span>
+                  <span className="register-main">
+                    <span className="register-name">{classroom.name}</span>
+                    <span className="register-sub">
+                      {classroom.teacher_name} · {classroom.room || "No room"}
+                    </span>
+                    <SharedTags shared={classroom.shared} />
+                  </span>
+                  <span className="register-until">
+                    {formatUntil(classroom.access_ends_at)}
+                  </span>
+                  <ChevronRight className="ledger-chevron" size={18} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
-                  <h3>{classroom.name}</h3>
-
-                  <p>{classroom.school_name}</p>
-
-                  <div className="sub-class-meta">
-                    <span>Period {classroom.period ?? "—"}</span>
-
-                    <span>{classroom.room || "No room"}</span>
-
-                    <span>{classroom.student_count} students</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* Resources */}
-        <section className="sub-section" id="resources">
-          <div className="sub-section-heading">
-            <div>
-              <h2>Classroom Resources</h2>
-
-              <p>Access materials shared by your classroom teachers.</p>
-            </div>
+      <section className="section" id="access-windows">
+        <div className="section-header">
+          <div>
+            <h2 className="section-title">Access windows</h2>
+            <p className="section-description">
+              Active access first, then upcoming access by start time.
+            </p>
           </div>
+        </div>
+        {codesApi.data === null && <LoadingRows rows={2} />}
+        {codesApi.data !== null && windows.length === 0 && (
+          <EmptyState icon={CalendarClock} title="No active or upcoming access">
+            When you redeem a code, its access window appears here until it
+            ends.
+          </EmptyState>
+        )}
+        {windows.length > 0 && (
+          <ul className="ledger" data-cy="access-windows">
+            {windows.map((code) => (
+              <li
+                key={code.access_code_id}
+                className="window-row"
+                data-cy="access-window"
+              >
+                <Status
+                  status={code.status}
+                  label={code.status === "scheduled" ? "Upcoming" : "Active"}
+                />
+                <div className="window-main">
+                  <span className="window-classes">{classNames(code)}</span>
+                  <span className="muted">
+                    {code.teacher_name}
+                    {periods(code)}
+                  </span>
+                </div>
+                <div className="window-when">
+                  {formatWindow(code.starts_at, code.ends_at)}
+                </div>
+                <SharedTags shared={code.shared} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}
 
-          <div className="sub-resource-grid">
-            <div className="sub-resource-card">
-              <BookOpen size={25} />
+function RedeemForm({ onRedeemed }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
-              <h3>Lesson Plans</h3>
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    try {
+      const redeemed = await apiRequest("/api/v1/access-codes/redeem", {
+        method: "POST",
+        body: { code },
+      });
+      setCode("");
+      setSuccess(
+        redeemed.status === "active"
+          ? `You now have access to ${classNames(redeemed)}.`
+          : `Code accepted. Access to ${classNames(redeemed)} opens ${formatDateTime(redeemed.starts_at)}.`,
+      );
+      onRedeemed();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
-              <p>
-                Open a classroom above to review its lessons and activities.
-              </p>
-            </div>
-
-            <div className="sub-resource-card">
-              <ClipboardList size={25} />
-
-              <h3>Classroom Notes</h3>
-
-              <p>
-                Open a classroom to read instructions, routines, and important
-                information.
-              </p>
-            </div>
-
-            <div className="sub-resource-card">
-              <School size={25} />
-
-              <h3>Seating Charts</h3>
-
-              <p>
-                Student seating arrangements will be available when the
-                seating-chart API is connected.
-              </p>
-            </div>
-          </div>
-        </section>
-      </main>
-    </div>
+  return (
+    <section className="redeem" aria-labelledby="redeem-title">
+      <div className="redeem-text">
+        <span className="redeem-mark" aria-hidden="true">
+          <KeyRound size={18} />
+        </span>
+        <div>
+          <h2 className="redeem-title" id="redeem-title">
+            Redeem an access code
+          </h2>
+          <p className="muted">
+            Ten characters, like K7QMX-3HTRP. Each code works once.
+          </p>
+        </div>
+      </div>
+      <form className="redeem-form" onSubmit={handleSubmit}>
+        <label className="visually-hidden" htmlFor="redeem-code">
+          Access code
+        </label>
+        <input
+          id="redeem-code"
+          className="input input--code"
+          placeholder="XXXXX-XXXXX"
+          autoComplete="off"
+          spellCheck="false"
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+          disabled={busy}
+          required
+          data-cy="redeem-input"
+        />
+        <button
+          type="submit"
+          className="btn btn--primary btn--lg"
+          disabled={busy || !code.trim()}
+          data-cy="redeem-submit"
+        >
+          {busy ? "Checking…" : "Redeem"}
+        </button>
+      </form>
+      {(error || success) && (
+        <div className="redeem-feedback">
+          <Notice tone={error ? "error" : "success"}>{error || success}</Notice>
+        </div>
+      )}
+    </section>
   );
 }

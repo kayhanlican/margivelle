@@ -46,15 +46,10 @@
     "webpack-cli": ">=6.0.1"
   },
   "dependencies": {
-    "github-markdown-css": "^5.9.0",
     "lucide-react": "^1.70.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
-    "react-intersection-observer": "^10.0.3",
-    "react-markdown": "^10.1.0",
-    "react-router-dom": "^7.18.5",
-    "rehype-highlight": "^7.0.2",
-    "remark-gfm": "^4.0.1"
+    "react-router-dom": "^7.18.5"
   },
   "engines": {
     "node": ">=24.0.0"

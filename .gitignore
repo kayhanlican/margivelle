@@ -52,7 +52,6 @@ venv/
 venv3/
 .venv/
 .pytest_cache
-tests/cypress/artifacts/
 .ruff_cache/
 .coverage
 htmlcov/
@@ -78,3 +77,6 @@ Desktop.ini
 # Google Drive and Dropbox
 Icon
 .dropbox*
+
+# Planning documents (never commit)
+docs/

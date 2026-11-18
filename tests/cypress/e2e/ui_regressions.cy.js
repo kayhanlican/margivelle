@@ -1,0 +1,163 @@
+// Regression tests for dialogs, styling, navigation, and access codes.
+const JORDAN = "jordan.lee@example.com";
+const TAYLOR = "taylor.brooks@example.com";
+const MATH_SUPPORT = "/classes/93f57d42-4b72-4529-8a02-6c9f7950dd9f";
+
+// A dialog must be a full-screen overlay attached to <body>, not page content.
+function shouldBeOverlay() {
+  cy.get(".dialog-backdrop")
+    .should("have.length", 1)
+    .and("be.visible")
+    .and(($backdrop) => {
+      expect(getComputedStyle($backdrop[0]).position).to.equal("fixed");
+      expect($backdrop.parent().is("body")).to.equal(true);
+      expect($backdrop[0].getBoundingClientRect().top).to.equal(0);
+    });
+}
+
+describe("Classroom dialogs", () => {
+  beforeEach(() => {
+    cy.task("seedDb");
+    cy.login(JORDAN);
+    cy.visit(MATH_SUPPORT);
+  });
+
+  it("are hidden until opened, trap focus, and close with Escape", () => {
+    cy.get("[data-cy=dialog]").should("not.exist");
+    cy.get("[data-cy=tab-note]").click();
+    cy.get("[data-cy=dialog]").should("not.exist");
+
+    cy.get("[data-cy=edit-item]").first().click();
+    shouldBeOverlay();
+    cy.get("[data-cy=dialog]").should("contain", "Edit classroom note");
+    cy.focused().should("have.attr", "name", "title");
+    cy.get("body").should("have.class", "has-dialog");
+    cy.get("body").type("{esc}");
+    cy.get("[data-cy=dialog]").should("not.exist");
+    cy.get("body").should("not.have.class", "has-dialog");
+
+    cy.get("[data-cy=delete-item]").first().click();
+    shouldBeOverlay();
+    cy.get("[role=alertdialog]").should(
+      "contain",
+      "Delete this classroom note?",
+    );
+    cy.focused().should("contain", "Cancel");
+    cy.contains("[role=alertdialog] button", "Cancel").click();
+    cy.get("[data-cy=dialog]").should("not.exist");
+
+    cy.get("[data-cy=tab-student]").click();
+    cy.get("[data-cy=dialog]").should("not.exist");
+  });
+
+  it("styles buttons and fields from the design system", () => {
+    cy.get("[data-cy=tab-lesson]").click();
+    cy.get("[data-cy=add-item]").should(($button) => {
+      const style = getComputedStyle($button[0]);
+      expect(style.backgroundColor).to.equal("rgb(31, 90, 76)");
+      expect(style.cursor).to.equal("pointer");
+    });
+    cy.get("[data-cy=add-item]").click();
+    cy.get("[data-cy=dialog] input[name=title]")
+      .should("have.attr", "placeholder")
+      .and("match", /^e\.g\./);
+    cy.get("[data-cy=dialog] input[name=title]").should(($input) => {
+      expect(getComputedStyle($input[0]).borderTopLeftRadius).to.equal("5px");
+    });
+  });
+
+  it("moves a student to another seat in the seating editor", () => {
+    cy.get("[data-cy=tab-chart]").click();
+    cy.get(".chart-bar [data-cy=edit-item]").click();
+    shouldBeOverlay();
+    cy.get("button[aria-label^='Row 1, seat 1']").click();
+    cy.contains(".picker-item", "Henry King").click();
+    cy.contains("button", "Save changes").click();
+    cy.get("[data-cy=dialog]").should("not.exist");
+    cy.contains(".chart-size", "5 seated").should("exist");
+  });
+
+  it("keeps the Classes navigation item active inside a class", () => {
+    cy.contains(".nav-link", "Classes").should("have.class", "active");
+  });
+});
+
+describe("Access-code page", () => {
+  beforeEach(() => {
+    cy.task("seedDb");
+    cy.login(JORDAN);
+  });
+
+  it("keeps the dashboard compact and links to the page", () => {
+    cy.visit("/dashboard");
+    cy.get("[data-cy=code-row]").should("not.exist");
+    cy.get("[data-cy=manage-access-codes]").click();
+    cy.location("pathname").should("eq", "/access-codes");
+    cy.get("[data-cy=codes-current] [data-cy=code-row]").should(
+      "have.length",
+      3,
+    );
+    cy.get("[data-cy=codes-tab-past]").click();
+    cy.get("[data-cy=codes-past] [data-cy=code-row]").should("have.length", 2);
+  });
+
+  it("generates in steps and moves a revoked code to Past", () => {
+    cy.visit("/access-codes");
+    cy.get("[data-cy=open-access-form]").click();
+    shouldBeOverlay();
+    cy.get("[data-cy=next-step]").should("be.disabled");
+    cy.generateCode("Math Support", ["lesson_plans", "notes"]);
+    cy.get("[data-cy=generated-code]")
+      .invoke("text")
+      .then((code) => {
+        cy.get("[data-cy=code-done]").click();
+        cy.get(`[data-cy=codes-current] [data-code=${code}]`)
+          .find("[data-cy=revoke-code]")
+          .click();
+        shouldBeOverlay();
+        cy.get("[data-cy=confirm]").click();
+        cy.get("[data-cy=dialog]").should("not.exist");
+        cy.get(`[data-cy=codes-current] [data-code=${code}]`).should(
+          "not.exist",
+        );
+        cy.contains("moved to Past").should("exist");
+        cy.get("[data-cy=codes-tab-past]").click();
+        cy.get(`[data-cy=codes-past] [data-code=${code}]`)
+          .should("contain", "Revoked")
+          .find("[data-cy=revoke-code]")
+          .should("not.exist");
+      });
+  });
+
+  it("shares an unused code by email from a dialog", () => {
+    cy.visit("/access-codes");
+    cy.get("[data-code=CPYMX-SEED4] [data-cy=share-code]").click();
+    shouldBeOverlay();
+    cy.focused().should("have.attr", "name", "email");
+    cy.get("[data-cy=dialog] input[name=email]").type(
+      "alex.rivera@example.com",
+    );
+    cy.get("[data-cy=send-email]").click();
+    cy.contains("Code sent to alex.rivera@example.com.").should("exist");
+    cy.get("[data-code=CPYMX-SEED4]").should(
+      "contain",
+      "Emailed to alex.rivera@example.com",
+    );
+  });
+});
+
+describe("Substitute access windows", () => {
+  beforeEach(() => {
+    cy.task("seedDb");
+    cy.login(TAYLOR);
+    cy.visit("/dashboard");
+  });
+
+  it("shows only active and upcoming windows", () => {
+    // Seed: Taylor has one active code, one expired, and one revoked.
+    cy.get("[data-cy=access-window]").should("have.length", 1);
+    cy.get("[data-cy=access-window]").first().should("contain", "Active");
+    cy.get("[data-cy=access-windows]").should("not.contain", "Revoked");
+    cy.get("[data-cy=access-windows]").should("not.contain", "Expired");
+  });
+});

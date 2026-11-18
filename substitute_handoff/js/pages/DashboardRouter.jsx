@@ -1,50 +1,26 @@
-import { useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
+import SignedIn from "../components/SignedIn.jsx";
+import AdminDashboard from "./admin/AdminDashboard.jsx";
+import SchoolOnboarding from "./SchoolOnboarding.jsx";
+import SubstituteDashboard from "./SubstituteDashboard.jsx";
+import TeacherDashboard from "./TeacherDashboard.jsx";
 
-import SubstituteDashboard from "./SubstituteDashboard";
-import TeacherDashboard from "./TeacherDashboard";
-import AdminDashboard from "./AdminDashboard";
+const DASHBOARDS = {
+  teacher: TeacherDashboard,
+  substitute: SubstituteDashboard,
+  admin: AdminDashboard,
+};
 
+// /dashboard shows the home page for the logged-in user's role.
 export default function DashboardRouter() {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetch("/api/v1/accounts/sessions/me")
-      .then((response) => {
-        if (!response.ok) {
-          return null;
+  return (
+    <SignedIn>
+      {(user, onUserChange) => {
+        if (user.role === "teacher" && user.school === null) {
+          return <SchoolOnboarding user={user} onUserChange={onUserChange} />;
         }
-        return response.json();
-      })
-      .then((data) => {
-        setUser(data);
-        setLoading(false);
-      })
-      .catch(() => {
-        setLoading(false);
-      });
-  }, []);
-
-  if (loading) {
-    return <p>Loading...</p>;
-  }
-
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
-
-  if (user.role === "substitute") {
-    return <SubstituteDashboard user={user} />;
-  }
-
-  if (user.role === "teacher") {
-    return <TeacherDashboard user={user} />;
-  }
-
-  if (user.role === "admin") {
-    return <AdminDashboard user={user} />;
-  }
-
-  return <p>Unknown user role.</p>;
+        const Dashboard = DASHBOARDS[user.role];
+        return <Dashboard user={user} />;
+      }}
+    </SignedIn>
+  );
 }

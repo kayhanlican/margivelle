@@ -1,269 +1,432 @@
-"""Temporary grants, role boundaries, and multi-class transaction integrity."""
+"""Tests for generating, listing, sharing, revoking, and redeeming codes."""
 
-from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
+import datetime
+import re
+import smtplib
 
 import pytest
+from conftest import (
+    ALEX,
+    JORDAN,
+    RILEY,
+    TAYLOR,
+    create_class,
+    insert_access_code,
+    login,
+    query_one,
+    run_sql,
+    user_id_of,
+)
 
-pytestmark = pytest.mark.integration
-COLLECTION = "/api/v1/access-codes"
-REDEEM = f"{COLLECTION}/redeem"
+import substitute_handoff
+from substitute_handoff.api.common import db_time
+
+HOUR = datetime.timedelta(hours=1)
+CODE_PATTERN = re.compile(
+    r"[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{5}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{5}"
+)
+LESSONS_ONLY = {
+    "lesson_plans": True,
+    "notes": False,
+    "roster": False,
+    "seating_chart": False,
+}
+
+
+def api_time(offset):
+    """Return now + offset as an API datetime."""
+    return db_time(offset).replace(" ", "T") + "Z"
+
+
+def generate(client, class_uuids, shared=None, **fields):
+    """POST /access-codes as the logged-in teacher."""
+    body = {
+        "class_uuids": class_uuids,
+        "starts_at": api_time(-HOUR),
+        "ends_at": api_time(HOUR),
+        "shared": shared or LESSONS_ONLY,
+        **fields,
+    }
+    return client.post("/api/v1/access-codes", json=body)
+
+
+@pytest.fixture(name="class_uuid")
+def class_uuid_fixture(client):
+    """Log in as Jordan and create a class with no codes."""
+    login(client, JORDAN)
+    return create_class(client, "Code Class")["class_uuid"]
 
 
 def redeem(client, code):
-    """Redeem through the public API."""
-    return client.post(REDEEM, json={"code": code["code"]})
+    """POST /access-codes/redeem as the logged-in substitute."""
+    return client.post("/api/v1/access-codes/redeem", json={"code": code})
 
 
-def test_complete_handoff_grants_only_selected_classes(login, make_code, class_url):
-    """Verify complete handoff grants only selected classes."""
-    teacher = login(1)
-    response = teacher.post(
-        class_url() + "/notes",
-        json={"title": "Instructions", "content": "Read this first"},
-    )
+def code_string(access_code_id):
+    """Return the code string of a code."""
+    return query_one(
+        "SELECT code FROM access_codes WHERE access_code_id = ?", (access_code_id,)
+    )[0]
+
+
+# Generate ------------------------------------------------------------------
+
+
+def test_generate_code(client, class_uuid):
+    """A teacher generates a code in the XXXXX-XXXXX format."""
+    response = generate(client, [class_uuid])
     assert response.status_code == 201
-    substitute = login(3)
-    assert substitute.get(class_url()).status_code == 404
-    code = make_code([1])
-    assert redeem(substitute, code).status_code == 200
-    detail = substitute.get(class_url()).get_json()
-    assert detail["notes"][0]["content"] == "Read this first"
-    assert detail["permissions"]["can_edit"] is False
-    assert substitute.get(class_url(2)).status_code == 404
-    assert [
-        c["class_id"] for c in substitute.get("/api/v1/classes").get_json()["classes"]
-    ] == [1]
-    assert substitute.patch(class_url(), json={"name": "Changed"}).status_code == 403
-    windows = substitute.get(f"{COLLECTION}/mine").get_json()["access_windows"]
-    assert len(windows) == 1
-    assert windows[0]["teacher_name"] == "Teacher One"
-    assert [c["class_id"] for c in windows[0]["classes"]] == [1]
-    assert login(4).get(f"{COLLECTION}/mine").get_json()["access_windows"] == []
+    body = response.get_json()
+    assert CODE_PATTERN.fullmatch(body["code"])
+    assert body["status"] == "unused"
+    assert body["shared"] == LESSONS_ONLY
+    assert body["recipient_email"] is None
+    assert body["substitute_name"] is None
+    assert [c["class_uuid"] for c in body["classes"]] == [class_uuid]
+    assert body["starts_at"].endswith("Z")
 
 
-def test_multiclass_code_deduplicates_class_ids(login, make_code, sql):
-    """Verify multiclass code deduplicates class ids."""
-    code = make_code([1, 2, 1])
-    assert code["class_ids"] == [1, 2]
-    assert redeem(login(3), code).status_code == 200
-    assert len(sql("SELECT * FROM class_members WHERE user_id = 3")) == 2
-    assert len(sql("SELECT * FROM access_code_classes")) == 2
+def test_several_codes_for_same_class(client, class_uuid):
+    """Teachers may generate any number of codes for the same classes."""
+    first = generate(client, [class_uuid]).get_json()["code"]
+    second = generate(client, [class_uuid]).get_json()["code"]
+    assert first != second
 
 
-@pytest.mark.parametrize(
-    ("class_ids", "status"),
-    [([], 400), ([True], 400), (["1"], 400), ([0], 400), ([1, 3], 403), ([9999], 403)],
-)
-def test_invalid_selection_creates_no_partial_code(login, sql, class_ids, status):
-    """Verify invalid selection creates no partial code."""
-    now = datetime.now(UTC)
-    response = login(1).post(
-        COLLECTION,
-        json={
-            "class_ids": class_ids,
-            "access_starts_at": now.isoformat(),
-            "access_ends_at": (now + timedelta(hours=1)).isoformat(),
-        },
+def test_generate_requires_owned_classes(client, class_uuid):
+    """Every selected class must belong to the teacher."""
+    login(client, RILEY)
+    assert generate(client, [class_uuid]).status_code == 403
+
+
+SHARE_ERRORS = [
+    {"lesson_plans": False, "notes": False, "roster": False, "seating_chart": False},
+    {"lesson_plans": False, "notes": False, "roster": False, "seating_chart": True},
+    {"lesson_plans": 1, "notes": False, "roster": False, "seating_chart": False},
+    {"lesson_plans": True},
+]
+
+
+@pytest.mark.parametrize("shared", SHARE_ERRORS)
+def test_generate_validates_shared(client, class_uuid, shared):
+    """At least one category, booleans only, seating requires roster."""
+    assert generate(client, [class_uuid], shared=shared).status_code == 400
+
+
+def test_generate_validates_window(client, class_uuid):
+    """The window must end after it starts and end in the future."""
+    backwards = generate(
+        client, [class_uuid], starts_at=api_time(HOUR), ends_at=api_time(-HOUR)
     )
-    assert response.status_code == status
-    assert sql("SELECT * FROM access_codes") == []
-    assert sql("SELECT * FROM access_code_classes") == []
-
-
-@pytest.mark.parametrize(
-    "window",
-    [
-        {"access_starts_at": "invalid", "access_ends_at": "2099-01-02T00:00:00Z"},
-        {
-            "access_starts_at": "2099-01-01T00:00:00",
-            "access_ends_at": "2099-01-02T00:00:00Z",
-        },
-        {
-            "access_starts_at": "2099-01-02T00:00:00Z",
-            "access_ends_at": "2099-01-01T00:00:00Z",
-        },
-        {
-            "access_starts_at": "2099-01-01T00:00:00Z",
-            "access_ends_at": "2099-01-01T00:00:00Z",
-        },
-        {
-            "access_starts_at": "2000-01-01T00:00:00Z",
-            "access_ends_at": "2000-01-02T00:00:00Z",
-        },
-    ],
-)
-def test_invalid_windows_are_rejected_without_writes(login, sql, window):
-    """Verify invalid windows are rejected without writes."""
-    assert (
-        login(1).post(COLLECTION, json={"class_ids": [1], **window}).status_code == 400
+    past = generate(
+        client, [class_uuid], starts_at=api_time(-2 * HOUR), ends_at=api_time(-HOUR)
     )
-    assert sql("SELECT * FROM access_codes") == []
+    naive = generate(client, [class_uuid], starts_at="2030-01-01T00:00:00")
+    assert backwards.status_code == 400
+    assert past.status_code == 400
+    assert naive.status_code == 400
+    assert generate(client, []).status_code == 400
 
 
-@pytest.mark.parametrize("user_id", [3, 5])
-def test_only_teachers_can_create_codes(login, user_id):
-    """Verify only teachers can create codes."""
-    assert login(user_id).post(COLLECTION, json={}).status_code == 403
+# List ----------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("user_id", [1, 5])
-def test_only_substitutes_can_redeem_codes(login, make_code, user_id):
-    """Verify only substitutes can redeem codes."""
-    code = make_code()
-    assert redeem(login(user_id), code).status_code == 403
+def test_teacher_and_substitute_lists(client, class_uuid):
+    """Teachers see their codes with the string; substitutes see theirs without."""
+    code = generate(client, [class_uuid]).get_json()["code"]
+    teacher_codes = client.get("/api/v1/access-codes").get_json()
+    assert teacher_codes[0]["code"] == code
+
+    login(client, ALEX)
+    redeem(client, code)
+    substitute_codes = client.get("/api/v1/access-codes").get_json()
+    assert len(substitute_codes) == 1
+    assert "code" not in substitute_codes[0]
+    assert "recipient_email" not in substitute_codes[0]
+    assert substitute_codes[0]["teacher_name"] == "Jordan Lee"
+    assert substitute_codes[0]["status"] == "active"
 
 
-@pytest.mark.parametrize(
-    ("method", "path"),
-    [("post", COLLECTION), ("post", REDEEM), ("get", f"{COLLECTION}/mine")],
-)
-def test_anonymous_code_requests_are_denied(client, method, path):
-    """Verify anonymous code requests are denied."""
-    assert getattr(client, method)(path, json={}).status_code == 401
+# Share ---------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("payload", "status"),
-    [
-        ({}, 400),
-        ({"code": " "}, 400),
-        ({"code": 123}, 400),
-        ({"code": "does-not-exist"}, 404),
-    ],
-)
-def test_invalid_redemption_creates_no_membership(login, sql, payload, status):
-    """Verify invalid redemption creates no membership."""
-    assert login(3).post(REDEEM, json=payload).status_code == status
-    assert sql("SELECT * FROM class_members WHERE user_id = 3") == []
-
-
-def test_code_normalization_and_one_substitute_limit(login, make_code, sql):
-    """Verify code normalization and one substitute limit."""
-    code = make_code()
-    first = login(3)
-    assert (
-        first.post(REDEEM, json={"code": " " + code["code"].lower() + " "}).status_code
-        == 200
+def share(client, access_code_id, email=TAYLOR):
+    """POST /access-codes/<id>/share."""
+    return client.post(
+        f"/api/v1/access-codes/{access_code_id}/share", json={"email": email}
     )
-    assert redeem(first, code).status_code == 409
-    assert redeem(login(4), code).status_code == 409
-    assert len(sql("SELECT * FROM class_members")) == 1
-    assert sql("SELECT redeemed_by FROM access_codes")[0]["redeemed_by"] == 3
 
 
-def test_future_code_can_be_redeemed_without_early_access(
-    login, make_code, class_url, sql
-):
-    """Verify future code can be redeemed without early access."""
-    now = datetime.now(UTC)
-    code = make_code(start=now + timedelta(days=1), end=now + timedelta(days=2))
-    substitute = login(3)
-    assert redeem(substitute, code).status_code == 200
-    assert substitute.get(class_url()).status_code == 404
-    assert substitute.get("/api/v1/classes").get_json()["classes"] == []
-    teacher_classes = login(1).get("/api/v1/classes").get_json()["classes"]
-    math = next(c for c in teacher_classes if c["class_id"] == 1)
-    assert math["substitute_access"][0]["status"] == "upcoming"
-    # Move both independent grant windows to an active interval, without sleeping.
-    sql("UPDATE access_codes SET access_starts_at = datetime('now', '-1 hour')")
-    sql("UPDATE class_members SET starts_at = datetime('now', '-1 hour')")
-    assert substitute.get(class_url()).status_code == 200
+def test_share_sends_email_and_records_recipient(client, class_uuid):
+    """Sharing emails the code and stores the address."""
+    body = generate(client, [class_uuid]).get_json()
+    response = share(client, body["access_code_id"])
+    assert response.status_code == 200
+    assert response.get_json()["recipient_email"] == TAYLOR
+    sent = substitute_handoff.mail.SENT_EMAILS
+    assert len(sent) == 1
+    assert sent[0]["to"] == TAYLOR
+    assert body["code"] in sent[0]["body"]
+    assert "Code Class" in sent[0]["body"]
 
 
-@pytest.mark.parametrize(
-    "change",
-    [
-        "UPDATE access_codes SET revoked_at = CURRENT_TIMESTAMP",
-        "UPDATE class_members SET revoked_at = CURRENT_TIMESTAMP",
-        "UPDATE access_codes SET access_ends_at = CURRENT_TIMESTAMP",
-        "UPDATE class_members SET expires_at = CURRENT_TIMESTAMP",
-        "UPDATE access_codes SET access_starts_at = datetime('now', '+10 minutes')",
-        "UPDATE class_members SET starts_at = datetime('now', '+10 minutes')",
-        "UPDATE access_codes SET redeemed_by = 4",
-    ],
-)
-def test_each_grant_condition_is_enforced_on_every_read(
-    login, make_code, class_url, sql, change
-):
-    """Verify each grant condition is enforced on every read."""
-    substitute = login(3)
-    assert redeem(substitute, make_code()).status_code == 200
-    assert substitute.get(class_url()).status_code == 200
-    sql(change)
-    assert substitute.get(class_url()).status_code == 404
-    assert substitute.get("/api/v1/classes/1").status_code == 404
-    assert substitute.get("/api/v1/classes").get_json()["classes"] == []
+def test_share_again_replaces_recipient(client, class_uuid):
+    """Sharing an unused code again stores the latest address."""
+    access_code_id = generate(client, [class_uuid]).get_json()["access_code_id"]
+    share(client, access_code_id, TAYLOR)
+    response = share(client, access_code_id, ALEX)
+    assert response.get_json()["recipient_email"] == ALEX
 
 
-@pytest.mark.parametrize(
-    "change",
-    [
-        "UPDATE access_codes SET revoked_at = CURRENT_TIMESTAMP",
-        "UPDATE access_codes SET access_ends_at = CURRENT_TIMESTAMP",
-    ],
-)
-def test_expired_or_revoked_code_cannot_be_redeemed(login, make_code, sql, change):
-    """Verify expired or revoked code cannot be redeemed."""
-    code = make_code()
-    sql(change)
-    assert redeem(login(3), code).status_code == 403
-    assert sql("SELECT * FROM class_members") == []
-    assert sql("SELECT redeemed_by FROM access_codes")[0]["redeemed_by"] is None
+@pytest.mark.parametrize("case", ["redeemed", "revoked", "expired"])
+def test_share_only_unused_codes(client, class_uuid, case):
+    """Redeemed, revoked, and expired codes cannot be shared."""
+    options = {
+        "redeemed": {"redeemed_by": ALEX},
+        "revoked": {"revoked_at": db_time()},
+        "expired": {"starts_at": db_time(-2 * HOUR), "ends_at": db_time(-HOUR)},
+    }[case]
+    access_code_id = insert_access_code([class_uuid], **options)
+    assert share(client, access_code_id).status_code == 409
+    assert substitute_handoff.mail.SENT_EMAILS == []
 
 
-def test_second_membership_failure_rolls_back_entire_redemption(login, make_code, sql):
-    """Verify second membership failure rolls back entire redemption."""
-    code = make_code([1, 2])
-    sql("""CREATE TRIGGER reject_second_membership BEFORE INSERT ON class_members
-        WHEN NEW.class_id = 2 BEGIN SELECT RAISE(ABORT, 'injected failure'); END""")
-    assert redeem(login(3), code).status_code == 500
-    assert sql("SELECT * FROM class_members") == []
-    row = sql("SELECT redeemed_by, redeemed_at FROM access_codes")[0]
-    assert row == {"redeemed_by": None, "redeemed_at": None}
-    sql("DROP TRIGGER reject_second_membership")
-    assert redeem(login(3), code).status_code == 200
+def test_share_failure_changes_nothing(client, class_uuid, monkeypatch):
+    """A failed send returns 502 and leaves recipient_email unchanged."""
+
+    def fail(*_args):
+        raise smtplib.SMTPException("down")
+
+    monkeypatch.setattr(substitute_handoff.mail, "send_access_code_email", fail)
+    access_code_id = generate(client, [class_uuid]).get_json()["access_code_id"]
+    response = share(client, access_code_id)
+    assert response.status_code == 502
+    assert "could not be sent" in response.get_json()["message"]
+    recipient = query_one(
+        "SELECT recipient_email FROM access_codes WHERE access_code_id = ?",
+        (access_code_id,),
+    )[0]
+    assert recipient is None
 
 
-def test_second_class_link_failure_rolls_back_code_creation(login, sql):
-    """Verify second class link failure rolls back code creation."""
-    sql("""CREATE TRIGGER reject_second_link BEFORE INSERT ON access_code_classes
-        WHEN NEW.class_id = 2 BEGIN SELECT RAISE(ABORT, 'injected failure'); END""")
-    now = datetime.now(UTC)
-    response = login(1).post(
-        COLLECTION,
-        json={
-            "class_ids": [1, 2],
-            "access_starts_at": now.isoformat(),
-            "access_ends_at": (now + timedelta(hours=1)).isoformat(),
-        },
-    )
-    assert response.status_code == 500
-    assert sql("SELECT * FROM access_codes") == []
-    assert sql("SELECT * FROM access_code_classes") == []
+def test_code_redeemed_during_send(client, class_uuid, monkeypatch):
+    """If the code is used while the email is sent, Share returns 409."""
+    access_code_id = generate(client, [class_uuid]).get_json()["access_code_id"]
 
-
-def test_overlapping_codes_do_not_duplicate_dashboard_classes(login, make_code):
-    """Verify overlapping codes do not duplicate dashboard classes."""
-    substitute = login(3)
-    assert redeem(substitute, make_code()).status_code == 200
-    assert redeem(substitute, make_code()).status_code == 200
-    assert [
-        c["class_id"] for c in substitute.get("/api/v1/classes").get_json()["classes"]
-    ] == [1]
-
-
-def test_simultaneous_redemption_has_exactly_one_winner(login, make_code, sql):
-    """Concurrent substitutes must never both acquire the same code."""
-    code = make_code([1, 2])
-    clients = [login(3), login(4)]
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(
-            pool.map(lambda client: redeem(client, code).status_code, clients)
+    def redeem_meanwhile(*_args):
+        run_sql(
+            "UPDATE access_codes SET redeemed_by = ?, redeemed_at = ? "
+            "WHERE access_code_id = ?",
+            (user_id_of(ALEX), db_time(), access_code_id),
         )
-    assert sorted(results) == [200, 409]
-    winner = sql("SELECT redeemed_by FROM access_codes")[0]["redeemed_by"]
-    memberships = sql("SELECT user_id, class_id FROM class_members")
-    assert len(memberships) == 2
-    assert {m["user_id"] for m in memberships} == {winner}
-    assert {m["class_id"] for m in memberships} == {1, 2}
+
+    monkeypatch.setattr(
+        substitute_handoff.mail, "send_access_code_email", redeem_meanwhile
+    )
+    assert share(client, access_code_id).status_code == 409
+    recipient = query_one(
+        "SELECT recipient_email FROM access_codes WHERE access_code_id = ?",
+        (access_code_id,),
+    )[0]
+    assert recipient is None
+
+
+def test_other_teacher_cannot_share_or_revoke(client, class_uuid):
+    """Codes of another teacher are invisible (404)."""
+    access_code_id = generate(client, [class_uuid]).get_json()["access_code_id"]
+    login(client, RILEY)
+    assert share(client, access_code_id).status_code == 404
+    revoke = client.post(f"/api/v1/access-codes/{access_code_id}/revoke")
+    assert revoke.status_code == 404
+
+
+def test_share_validates_email(client, class_uuid):
+    """The email must look like an address."""
+    access_code_id = generate(client, [class_uuid]).get_json()["access_code_id"]
+    assert share(client, access_code_id, "not-an-email").status_code == 400
+
+
+# Revoke --------------------------------------------------------------------
+
+
+def test_revoke_ends_access(client, class_uuid):
+    """Revoking takes effect on the substitute's next request; it is idempotent."""
+    access_code_id = insert_access_code([class_uuid], redeemed_by=TAYLOR)
+    url = f"/api/v1/access-codes/{access_code_id}/revoke"
+    response = client.post(url)
+    assert response.status_code == 200
+    assert response.get_json()["status"] == "revoked"
+    assert client.post(url).status_code == 200
+
+    login(client, TAYLOR)
+    assert client.get(f"/api/v1/classes/{class_uuid}").status_code == 404
+
+
+# Redeem --------------------------------------------------------------------
+
+
+def test_copied_code_redeemable_by_any_substitute(client, class_uuid):
+    """A code without a recipient can be redeemed by any substitute."""
+    code = generate(client, [class_uuid]).get_json()["code"]
+    login(client, ALEX)
+    response = redeem(client, code)
+    assert response.status_code == 200
+    assert response.get_json()["status"] == "active"
+    assert client.get(f"/api/v1/classes/{class_uuid}").status_code == 200
+
+
+def test_emailed_code_only_for_recipient(client, class_uuid):
+    """A shared code is redeemable only by the matching email, any case."""
+    access_code_id = insert_access_code([class_uuid], recipient_email=TAYLOR.upper())
+    code = code_string(access_code_id)
+    login(client, ALEX)
+    assert redeem(client, code).status_code == 404
+    login(client, TAYLOR)
+    assert redeem(client, code).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "transform",
+    [str.lower, lambda c: c.replace("-", ""), lambda c: f"  {c[:3]} {c[3:]} "],
+)
+def test_redeem_normalizes_input(client, class_uuid, transform):
+    """Lowercase, missing hyphen, and spaces are accepted."""
+    code = generate(client, [class_uuid]).get_json()["code"]
+    login(client, ALEX)
+    assert redeem(client, transform(code)).status_code == 200
+
+
+def test_redeem_errors(client, class_uuid):
+    """Used codes are 409; revoked and expired codes are 403."""
+    used = insert_access_code([class_uuid], redeemed_by=TAYLOR)
+    revoked = insert_access_code([class_uuid], revoked_at=db_time())
+    expired = insert_access_code(
+        [class_uuid], starts_at=db_time(-2 * HOUR), ends_at=db_time(-HOUR)
+    )
+    login(client, ALEX)
+    assert redeem(client, code_string(used)).status_code == 409
+    assert redeem(client, code_string(revoked)).status_code == 403
+    assert redeem(client, code_string(expired)).status_code == 403
+    # These are not guesses, so they are not counted.
+    attempts = query_one(
+        "SELECT failed_code_attempts FROM users WHERE email = ?", (ALEX,)
+    )[0]
+    assert attempts == 0
+
+
+def test_early_redemption_gives_access_at_start(client, class_uuid):
+    """A code redeemed before starts_at grants nothing until starts_at."""
+    access_code_id = insert_access_code(
+        [class_uuid], starts_at=db_time(HOUR), ends_at=db_time(2 * HOUR)
+    )
+    login(client, ALEX)
+    response = redeem(client, code_string(access_code_id))
+    assert response.status_code == 200
+    assert response.get_json()["status"] == "scheduled"
+    assert client.get(f"/api/v1/classes/{class_uuid}").status_code == 404
+
+    run_sql(
+        "UPDATE access_codes SET starts_at = ? WHERE access_code_id = ?",
+        (db_time(-HOUR), access_code_id),
+    )
+    assert client.get(f"/api/v1/classes/{class_uuid}").status_code == 200
+
+
+# Wrong-code limit -----------------------------------------------------------
+
+
+def wrong_codes(client, count):
+    """Submit count unknown codes and return the last response."""
+    response = None
+    for _ in range(count):
+        response = redeem(client, "WRONG-CODES")
+    return response
+
+
+def test_lock_after_five_wrong_codes(client, class_uuid):
+    """The sixth attempt is 429, even with a valid code."""
+    code = generate(client, [class_uuid]).get_json()["code"]
+    login(client, ALEX)
+    assert wrong_codes(client, 5).status_code == 404
+    assert redeem(client, code).status_code == 429
+
+
+def test_lock_clears_after_fifteen_minutes(client, class_uuid):
+    """The lock ends 15 minutes after the last wrong code."""
+    code = generate(client, [class_uuid]).get_json()["code"]
+    login(client, ALEX)
+    wrong_codes(client, 5)
+    run_sql(
+        "UPDATE users SET last_failed_code_attempt_at = ? WHERE email = ?",
+        (db_time(-datetime.timedelta(minutes=16)), ALEX),
+    )
+    assert redeem(client, code).status_code == 200
+
+
+def test_quiet_gap_restarts_count(client):
+    """A gap of 15 minutes or more starts the count again at 1."""
+    login(client, ALEX)
+    wrong_codes(client, 4)
+    run_sql(
+        "UPDATE users SET last_failed_code_attempt_at = ? WHERE email = ?",
+        (db_time(-datetime.timedelta(minutes=15)), ALEX),
+    )
+    wrong_codes(client, 1)
+    attempts = query_one(
+        "SELECT failed_code_attempts FROM users WHERE email = ?", (ALEX,)
+    )[0]
+    assert attempts == 1
+
+
+def test_success_resets_count(client, class_uuid):
+    """A successful redemption resets the wrong-code counter."""
+    code = generate(client, [class_uuid]).get_json()["code"]
+    login(client, ALEX)
+    wrong_codes(client, 4)
+    assert redeem(client, code).status_code == 200
+    attempts = query_one(
+        "SELECT failed_code_attempts FROM users WHERE email = ?", (ALEX,)
+    )[0]
+    assert attempts == 0
+
+
+def test_recipient_mismatch_counts_as_wrong(client, class_uuid):
+    """A code emailed to someone else counts as a wrong attempt."""
+    access_code_id = insert_access_code([class_uuid], recipient_email=TAYLOR)
+    login(client, ALEX)
+    redeem(client, code_string(access_code_id))
+    attempts = query_one(
+        "SELECT failed_code_attempts FROM users WHERE email = ?", (ALEX,)
+    )[0]
+    assert attempts == 1
+
+
+# Status -------------------------------------------------------------------
+
+
+def test_status_values(client, class_uuid):
+    """Teacher list reports each status."""
+    insert_access_code([class_uuid], code="AAAAA-UNUSD")
+    insert_access_code([class_uuid], code="AAAAA-ACTVE", redeemed_by=TAYLOR)
+    insert_access_code(
+        [class_uuid],
+        code="AAAAA-SCHED",
+        redeemed_by=TAYLOR,
+        starts_at=db_time(HOUR),
+        ends_at=db_time(2 * HOUR),
+    )
+    insert_access_code(
+        [class_uuid],
+        code="AAAAA-EXPRD",
+        starts_at=db_time(-2 * HOUR),
+        ends_at=db_time(-HOUR),
+    )
+    insert_access_code([class_uuid], code="AAAAA-RVKED", revoked_at=db_time())
+    statuses = {
+        c["code"]: c["status"] for c in client.get("/api/v1/access-codes").get_json()
+    }
+    assert statuses["AAAAA-UNUSD"] == "unused"
+    assert statuses["AAAAA-ACTVE"] == "active"
+    assert statuses["AAAAA-SCHED"] == "scheduled"
+    assert statuses["AAAAA-EXPRD"] == "expired"
+    assert statuses["AAAAA-RVKED"] == "revoked"

@@ -1,42 +1,9 @@
 PRAGMA foreign_keys = ON;
 
--- ============================================
--- USERS
---
--- All accounts are stored in one table.
---
--- role determines permissions:
--- teacher, substitute, admin
---
--- school_id identifies the user's school.
--- It may be NULL for substitutes.
--- ============================================
-CREATE TABLE users (
-    user_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    fullname TEXT NOT NULL,
-    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
-    password_hash TEXT NOT NULL,
-    role TEXT NOT NULL CHECK (
-        role IN ('teacher', 'substitute', 'admin')
-    ),
-    school_id INTEGER,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (school_id) REFERENCES schools(school_id)
-);
+-- Schema version for bin/substitute_handoff_db migrate (see sql/migrations).
+PRAGMA user_version = 1;
 
--- ============================================
--- SESSIONS
--- ============================================
-CREATE TABLE sessions (
-    session_id TEXT PRIMARY KEY,
-    user_id INTEGER NOT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
-);
-
--- ============================================
--- SCHOOLS
--- ============================================
+-- A school. Teachers and administrators belong to exactly one school.
 CREATE TABLE schools (
     school_id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -47,147 +14,94 @@ CREATE TABLE schools (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- ============================================
--- CLASSES
---
--- teacher_id references users.user_id.
---
--- class_id is used internally.
--- class_uuid is used in classroom URLs.
--- ============================================
-CREATE TABLE classes (
-    class_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    class_uuid TEXT UNIQUE,
+-- An account. role decides permissions.
+-- Admins must have a school; substitutes must not.  A teacher has a school
+-- only after a school administrator approves their access request
+-- (school_access_requests); until then school_id is NULL and the teacher
+-- cannot create or open classes.
+-- Assumption: an approved teacher's school_id does not change while they own
+-- classes.  A class's school is its teacher's school.
+-- failed_code_attempts / last_failed_code_attempt_at limit wrong access codes.
+-- email_changed_at blocks redeeming codes emailed before an email change.
+-- The remaining columns are the user's own settings.
+CREATE TABLE users (
+    user_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fullname TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('teacher', 'substitute', 'admin')),
+    school_id INTEGER,
+    failed_code_attempts INTEGER NOT NULL DEFAULT 0 CHECK (failed_code_attempts >= 0),
+    last_failed_code_attempt_at DATETIME,
+    email_changed_at DATETIME,
+    avatar_filename TEXT,
+    theme TEXT NOT NULL DEFAULT 'system' CHECK (theme IN ('system', 'light', 'dark')),
+    text_size TEXT NOT NULL DEFAULT 'default' CHECK (text_size IN ('default', 'large', 'xlarge')),
+    contrast TEXT NOT NULL DEFAULT 'standard' CHECK (contrast IN ('standard', 'high')),
+    motion TEXT NOT NULL DEFAULT 'system' CHECK (motion IN ('system', 'standard', 'reduced')),
+    notify_request_updates INTEGER NOT NULL DEFAULT 1 CHECK (notify_request_updates IN (0, 1)),
+    notify_new_requests INTEGER NOT NULL DEFAULT 1 CHECK (notify_new_requests IN (0, 1)),
+    show_photo INTEGER NOT NULL DEFAULT 1 CHECK (show_photo IN (0, 1)),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (school_id) REFERENCES schools(school_id),
+    CHECK (
+        (role = 'substitute' AND school_id IS NULL)
+        OR (role = 'admin' AND school_id IS NOT NULL)
+        OR role = 'teacher'
+    )
+);
+
+-- A teacher's request to join a school.  A school's administrators approve
+-- or reject it; approval sets users.school_id.  Decided requests are kept as
+-- history.  The app allows at most one pending request per teacher.
+CREATE TABLE school_access_requests (
+    request_id INTEGER PRIMARY KEY AUTOINCREMENT,
     teacher_id INTEGER NOT NULL,
     school_id INTEGER NOT NULL,
+    message TEXT,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    decided_at DATETIME,
+    decided_by INTEGER,
+    decision_reason TEXT,
+    FOREIGN KEY (teacher_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (school_id) REFERENCES schools(school_id),
+    FOREIGN KEY (decided_by) REFERENCES users(user_id) ON DELETE SET NULL,
+    CHECK ((status = 'pending') = (decided_at IS NULL))
+);
+
+-- A login session. The app rejects and deletes sessions older than 24 hours.
+CREATE TABLE sessions (
+    session_id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+-- A class owned by one teacher.
+-- No ON DELETE CASCADE: a teacher who owns classes cannot be deleted.
+CREATE TABLE classes (
+    class_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    class_uuid TEXT NOT NULL UNIQUE,
+    teacher_id INTEGER NOT NULL,
     name TEXT NOT NULL,
-    period INTEGER,
+    period INTEGER CHECK (period IS NULL OR (period >= 1 AND period <= 20)),
     room TEXT,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (teacher_id) REFERENCES users(user_id) ON DELETE CASCADE,
-    FOREIGN KEY (school_id) REFERENCES schools(school_id)
+    FOREIGN KEY (teacher_id) REFERENCES users(user_id)
 );
 
--- ============================================
--- ACCESS CODES
---
--- Teachers generate temporary access codes.
--- Each code can be redeemed by one substitute.
--- ============================================
-CREATE TABLE access_codes (
-    access_code_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    teacher_id INTEGER NOT NULL,
-    code TEXT NOT NULL UNIQUE,
-    access_starts_at DATETIME NOT NULL,
-    access_ends_at DATETIME NOT NULL,
+-- A student on one class's roster. The same real student in two classes
+-- is two rows; nothing in the current scope links them.
+CREATE TABLE students (
+    student_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    class_id INTEGER NOT NULL,
+    fullname TEXT NOT NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    revoked_at DATETIME,
-    redeemed_by INTEGER,
-    redeemed_at DATETIME,
-    FOREIGN KEY (teacher_id) REFERENCES users(user_id) ON DELETE CASCADE,
-    FOREIGN KEY (redeemed_by) REFERENCES users(user_id) ON DELETE
-    SET
-        NULL,
-        CHECK (access_ends_at > access_starts_at),
-        CHECK (
-            (
-                redeemed_by IS NULL
-                AND redeemed_at IS NULL
-            )
-            OR (
-                redeemed_by IS NOT NULL
-                AND redeemed_at IS NOT NULL
-            )
-        )
-);
-
--- ============================================
--- CLASS MEMBERS
---
--- Controls who can access a classroom.
---
--- Teachers have permanent access.
--- Substitutes have temporary access.
--- ============================================
-CREATE TABLE class_members (
-    membership_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    class_id INTEGER NOT NULL,
-    user_id INTEGER NOT NULL,
-    access_role TEXT NOT NULL CHECK (
-        access_role IN ('teacher', 'substitute')
-    ),
-    granted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    starts_at DATETIME,
-    expires_at DATETIME,
-    revoked_at DATETIME,
-    access_code_id INTEGER,
-    FOREIGN KEY (class_id) REFERENCES classes(class_id) ON DELETE CASCADE,
-    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
-    FOREIGN KEY (access_code_id) REFERENCES access_codes(access_code_id) ON DELETE CASCADE,
-    CHECK (
-        (
-            access_role = 'teacher'
-            AND starts_at IS NULL
-            AND expires_at IS NULL
-            AND access_code_id IS NULL
-        )
-        OR (
-            access_role = 'substitute'
-            AND starts_at IS NOT NULL
-            AND expires_at IS NOT NULL
-            AND expires_at > starts_at
-            AND access_code_id IS NOT NULL
-        )
-    ),
-    UNIQUE (class_id, user_id, access_code_id)
-);
-
-CREATE UNIQUE INDEX idx_unique_teacher_membership ON class_members(class_id, user_id)
-WHERE
-    access_role = 'teacher';
-
--- ============================================
--- ACCESS CODE CLASSES
---
--- One access code may grant access
--- to multiple classes.
--- ============================================
-CREATE TABLE access_code_classes (
-    access_code_id INTEGER NOT NULL,
-    class_id INTEGER NOT NULL,
-    PRIMARY KEY (access_code_id, class_id),
-    FOREIGN KEY (access_code_id) REFERENCES access_codes(access_code_id) ON DELETE CASCADE,
     FOREIGN KEY (class_id) REFERENCES classes(class_id) ON DELETE CASCADE
 );
 
--- ============================================
--- STUDENTS
--- ============================================
-CREATE TABLE students (
-    student_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    school_id INTEGER NOT NULL,
-    fullname TEXT NOT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (school_id) REFERENCES schools(school_id)
-);
-
--- ============================================
--- CLASS ENROLLMENTS
---
--- Connects students to classes.
--- ============================================
-CREATE TABLE class_enrollments (
-    enrollment_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    class_id INTEGER NOT NULL,
-    student_id INTEGER NOT NULL,
-    FOREIGN KEY (class_id) REFERENCES classes(class_id) ON DELETE CASCADE,
-    FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE,
-    UNIQUE (class_id, student_id)
-);
-
--- ============================================
--- LESSON PLANS
--- ============================================
+-- A lesson plan for one date. A class may have several plans per date.
 CREATE TABLE lesson_plans (
     lesson_plan_id INTEGER PRIMARY KEY AUTOINCREMENT,
     class_id INTEGER NOT NULL,
@@ -199,9 +113,7 @@ CREATE TABLE lesson_plans (
     FOREIGN KEY (class_id) REFERENCES classes(class_id) ON DELETE CASCADE
 );
 
--- ============================================
--- CLASSROOM NOTES
--- ============================================
+-- A teacher note about a class (procedures, materials, expectations).
 CREATE TABLE classroom_notes (
     note_id INTEGER PRIMARY KEY AUTOINCREMENT,
     class_id INTEGER NOT NULL,
@@ -212,88 +124,69 @@ CREATE TABLE classroom_notes (
     FOREIGN KEY (class_id) REFERENCES classes(class_id) ON DELETE CASCADE
 );
 
--- ============================================
--- SEATING CHARTS
---
--- Stores the dimensions of each seating chart.
---
--- row_count and column_count define the grid.
---
--- For example:
--- row_count = 8
--- column_count = 3
---
--- This creates 24 possible seating positions.
---
--- Empty seats do not require database records.
--- ============================================
+-- A seating grid. Empty seats have no row in seating_assignments.
 CREATE TABLE seating_charts (
     seating_chart_id INTEGER PRIMARY KEY AUTOINCREMENT,
     class_id INTEGER NOT NULL,
     name TEXT NOT NULL,
-    row_count INTEGER NOT NULL CHECK (row_count >= 1),
-    column_count INTEGER NOT NULL CHECK (column_count >= 1),
+    row_count INTEGER NOT NULL CHECK (row_count >= 1 AND row_count <= 100),
+    column_count INTEGER NOT NULL CHECK (column_count >= 1 AND column_count <= 100),
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (class_id) REFERENCES classes(class_id) ON DELETE CASCADE
 );
 
--- ============================================
--- SEATING ASSIGNMENTS
---
--- Assigns students to positions.
---
--- Each student can occupy only one position
--- within a seating chart.
---
--- Each position can contain only one student.
---
--- Moving a student to another seat requires
--- updating their existing assignment.
---
--- Empty seats have no assignment record.
--- ============================================
+-- A student sitting at one seat of one chart. The app checks that the
+-- student belongs to the chart's class. Deleting the student deletes the seat.
 CREATE TABLE seating_assignments (
     seating_assignment_id INTEGER PRIMARY KEY AUTOINCREMENT,
     seating_chart_id INTEGER NOT NULL,
     student_id INTEGER NOT NULL,
-    row INTEGER NOT NULL,
-    column INTEGER NOT NULL,
+    row INTEGER NOT NULL CHECK (row >= 1),
+    column INTEGER NOT NULL CHECK (column >= 1),
     FOREIGN KEY (seating_chart_id) REFERENCES seating_charts(seating_chart_id) ON DELETE CASCADE,
     FOREIGN KEY (student_id) REFERENCES students(student_id) ON DELETE CASCADE,
     UNIQUE (seating_chart_id, student_id),
-    UNIQUE (seating_chart_id, row, column),
-    CHECK (row >= 1),
-    CHECK (column >= 1)
+    UNIQUE (seating_chart_id, row, column)
 );
 
--- ============================================
--- SUBSTITUTE ASSIGNMENTS
---
--- Stores scheduled substitute coverage.
---
--- Both substitute_id and teacher_id
--- reference users.user_id.
--- ============================================
-CREATE TABLE substitute_assignments (
-    assignment_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    substitute_id INTEGER NOT NULL,
+-- An access code generated by a teacher. It covers the classes listed in
+-- access_code_classes and shares the categories whose share_* column is 1.
+-- recipient_email is NULL until the teacher successfully emails the code
+-- (shared_at records when);
+-- once set, only the substitute account with that email can redeem it.
+-- Access exists only while the code is redeemed, not revoked, and
+-- starts_at <= now < ends_at. Each code is redeemed by at most one substitute.
+CREATE TABLE access_codes (
+    access_code_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    code TEXT NOT NULL UNIQUE,
     teacher_id INTEGER NOT NULL,
-    start_date DATE NOT NULL,
-    end_date DATE NOT NULL,
+    starts_at DATETIME NOT NULL,
+    ends_at DATETIME NOT NULL,
+    share_lesson_plans INTEGER NOT NULL CHECK (share_lesson_plans IN (0, 1)),
+    share_notes INTEGER NOT NULL CHECK (share_notes IN (0, 1)),
+    share_roster INTEGER NOT NULL CHECK (share_roster IN (0, 1)),
+    share_seating_chart INTEGER NOT NULL CHECK (share_seating_chart IN (0, 1)),
+    recipient_email TEXT COLLATE NOCASE,
+    shared_at DATETIME,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (substitute_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    revoked_at DATETIME,
+    redeemed_by INTEGER,
+    redeemed_at DATETIME,
     FOREIGN KEY (teacher_id) REFERENCES users(user_id) ON DELETE CASCADE,
-    CHECK (end_date >= start_date)
+    FOREIGN KEY (redeemed_by) REFERENCES users(user_id) ON DELETE CASCADE,
+    CHECK (ends_at > starts_at),
+    CHECK (share_seating_chart = 0 OR share_roster = 1),
+    CHECK (
+        (redeemed_by IS NULL AND redeemed_at IS NULL)
+        OR (redeemed_by IS NOT NULL AND redeemed_at IS NOT NULL)
+    )
 );
 
--- ============================================
--- ASSIGNMENT CLASSES
--- ============================================
-CREATE TABLE assignment_classes (
-    assignment_class_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    assignment_id INTEGER NOT NULL,
+-- The classes covered by an access code (one code may cover several classes).
+CREATE TABLE access_code_classes (
+    access_code_id INTEGER NOT NULL,
     class_id INTEGER NOT NULL,
-    FOREIGN KEY (assignment_id) REFERENCES substitute_assignments(assignment_id) ON DELETE CASCADE,
-    FOREIGN KEY (class_id) REFERENCES classes(class_id) ON DELETE CASCADE,
-    UNIQUE (assignment_id, class_id)
+    PRIMARY KEY (access_code_id, class_id),
+    FOREIGN KEY (access_code_id) REFERENCES access_codes(access_code_id) ON DELETE CASCADE,
+    FOREIGN KEY (class_id) REFERENCES classes(class_id) ON DELETE CASCADE
 );

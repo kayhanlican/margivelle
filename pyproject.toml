@@ -5,18 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "substitute-handoff"
 version = "1.0.0"
-dependencies = [
-    "arrow",
-    "bs4",
-    "Flask",
-    "pdbp",
-    "pytest",
-    "pytest-mock",
-    "python-dotenv",
-    "requests",
-    "ruff",
-]
+dependencies = ["Flask"]
 requires-python = ">=3.12"
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
 
 [tool.setuptools]
 packages = ["substitute_handoff"]
@@ -58,6 +51,10 @@ ignore = [
     "D206",  # indent-with-spaces
     "D300",  # triple-single-quotes
 ]
+
+[tool.ruff.lint.pylint]
+# send_access_code_email() takes the six values its email needs.
+max-args = 6
 
 [tool.ruff.lint.pydocstyle]
 convention = "pep257"

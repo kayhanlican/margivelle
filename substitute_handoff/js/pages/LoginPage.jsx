@@ -1,208 +1,110 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import SiteHeader from "../components/SiteHeader.jsx";
-import AccountOptions from "../components/AccountOptions.jsx";
-import {
-  BookOpen,
-  UsersRound,
-  ShieldCheck,
-  Mail,
-  LockKeyhole,
-  Eye,
-  EyeOff,
-  LogIn,
-} from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Eye, EyeOff } from "lucide-react";
+
+import { apiRequest } from "../api.js";
+import { AuthLayout } from "../components/PublicLayout.jsx";
 
 export default function LoginPage() {
   const navigate = useNavigate();
-
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(false);
-
-  const [form, setForm] = useState({
-    email: "",
-    password: "",
-  });
-
-  function handleChange(event) {
-    const { name, value } = event.target;
-
-    setForm((previous) => ({
-      ...previous,
-      [name]: value,
-    }));
-
-    setMessage("");
-  }
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   async function handleSubmit(event) {
     event.preventDefault();
-
-    setLoading(true);
-    setMessage("");
-
+    setBusy(true);
+    setError("");
     try {
-      const response = await fetch("/api/v1/accounts/sessions", {
+      await apiRequest("/api/v1/accounts/sessions", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email: form.email,
-          password: form.password,
-        }),
+        body: { email, password },
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        setMessage(data.message || "Invalid email or password.");
-        return;
-      }
-
       navigate("/dashboard", { replace: true });
-    } catch {
-      setMessage("Unable to connect to the server. Please try again.");
-    } finally {
-      setLoading(false);
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
     }
   }
 
   return (
-    <div className="login-page">
-      {/* Shared Header */}
-      <SiteHeader variant="auth" />
-
-      <main className="login-layout">
-        {/* Left: Information and Illustration */}
-        <section className="login-info">
-          <div className="login-info-content">
-            <h1>Everything you need for a smoother school day.</h1>
-
-            <p className="login-info-description">
-              Lesson plans, classroom information, and substitute assignments in
-              one secure place.
-            </p>
-
-            <div className="login-benefits">
-              <div className="login-benefit">
-                <span className="login-benefit-icon">
-                  <BookOpen size={27} />
-                </span>
-                <span>Classroom materials</span>
-              </div>
-
-              <div className="login-benefit">
-                <span className="login-benefit-icon">
-                  <UsersRound size={27} />
-                </span>
-                <span>Role-based access</span>
-              </div>
-
-              <div className="login-benefit">
-                <span className="login-benefit-icon">
-                  <ShieldCheck size={27} />
-                </span>
-                <span>Connected school teams</span>
-              </div>
+    <AuthLayout
+      eyebrow="Substitute Handoff"
+      statement="The classroom, ready for whoever walks in."
+      points={[
+        "Teachers keep lesson plans, notes, rosters, and seating in one place.",
+        "Substitutes see only what they were given, only while they need it.",
+      ]}
+    >
+      <div className="auth-card">
+        <h1 className="auth-title">Log in</h1>
+        <p className="auth-subtitle">
+          Welcome back. Use your school or personal email.
+        </p>
+        <form className="form" onSubmit={handleSubmit}>
+          <div className="field">
+            <label className="field-label" htmlFor="login-email">
+              Email
+            </label>
+            <input
+              id="login-email"
+              className="input"
+              type="email"
+              name="email"
+              autoComplete="email"
+              placeholder="you@school.edu"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+            />
+          </div>
+          <div className="field">
+            <label className="field-label" htmlFor="login-password">
+              Password
+            </label>
+            <div className="input-with-button">
+              <input
+                id="login-password"
+                className="input"
+                type={showPassword ? "text" : "password"}
+                name="password"
+                autoComplete="current-password"
+                placeholder="Your password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                required
+              />
+              <button
+                type="button"
+                className="btn btn--ghost btn--icon btn--sm"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
             </div>
           </div>
-        </section>
-
-        {/* Right: Login Form */}
-        <section className="login-form-section">
-          <div className="login-form-content">
-            <h2>Welcome back</h2>
-
-            <p className="login-subtitle">Sign in to access your dashboard.</p>
-
-            <form onSubmit={handleSubmit}>
-              {/* Email */}
-              <div className="login-field">
-                <label htmlFor="login-email">Email Address</label>
-
-                <div className="login-input-wrapper">
-                  <Mail size={21} />
-
-                  <input
-                    id="login-email"
-                    name="email"
-                    type="email"
-                    placeholder="Enter your email address"
-                    autoComplete="username"
-                    value={form.email}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
-              </div>
-
-              {/* Password */}
-              <div className="login-field">
-                <div className="login-label-row">
-                  <label htmlFor="login-password">Password</label>
-
-                  <button
-                    type="button"
-                    className="forgot-password"
-                    onClick={() =>
-                      setMessage(
-                        "Password reset is not available yet. Please contact your school administrator.",
-                      )
-                    }
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-
-                <div className="login-input-wrapper">
-                  <LockKeyhole size={21} />
-
-                  <input
-                    id="login-password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Enter your password"
-                    autoComplete="current-password"
-                    value={form.password}
-                    onChange={handleChange}
-                    required
-                  />
-
-                  <button
-                    type="button"
-                    className="password-toggle"
-                    onClick={() => setShowPassword((previous) => !previous)}
-                    aria-label={
-                      showPassword ? "Hide password" : "Show password"
-                    }
-                    aria-pressed={showPassword}
-                  >
-                    {showPassword ? <EyeOff size={21} /> : <Eye size={21} />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Authentication Message */}
-              {message && (
-                <p className="login-message" role="status">
-                  {message}
-                </p>
-              )}
-
-              {/* Submit */}
-              <button type="submit" className="login-submit" disabled={loading}>
-                <LogIn size={22} />
-                {loading ? "Logging In..." : "Log In"}
-              </button>
-            </form>
-
-            {/* Shared Account Navigation */}
-            <AccountOptions page="login" />
-          </div>
-        </section>
-      </main>
-    </div>
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          <button
+            type="submit"
+            className="btn btn--primary btn--lg btn--block"
+            disabled={busy}
+          >
+            {busy ? "Logging in…" : "Log in"}
+          </button>
+        </form>
+        <p className="auth-alt">
+          Substitute teacher? <Link to="/signup">Create an account</Link>
+          <br />
+          Teacher? <Link to="/request-account">Request access</Link>
+        </p>
+      </div>
+    </AuthLayout>
   );
 }
