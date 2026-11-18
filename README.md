@@ -159,6 +159,18 @@ export MARGIVELLE_BASE_URL=http://localhost:8000   # used for links in emails
 
 Never commit credentials.
 
+### HTTPS
+
+When the site is served over HTTPS, mark the session cookie `Secure` so browsers send
+it only over HTTPS:
+
+```bash
+export MARGIVELLE_SESSION_COOKIE_SECURE=1
+```
+
+Leave it unset for local development on `http://localhost`, or logging in will not
+stick.
+
 ### Troubleshooting
 
 | Symptom | Fix |

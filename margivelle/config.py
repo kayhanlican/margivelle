@@ -21,9 +21,11 @@ DATABASE_FILENAME = pathlib.Path(
     )
 )
 
-# Login sessions
+# Login sessions.  Set MARGIVELLE_SESSION_COOKIE_SECURE=1 when the site is
+# served over HTTPS, so browsers send the session cookie only over HTTPS.  It
+# is off by default because local development uses plain http://localhost.
 SESSION_LIFETIME_HOURS = 24
-SESSION_COOKIE_SECURE = False
+SESSION_COOKIE_SECURE = os.environ.get("MARGIVELLE_SESSION_COOKIE_SECURE", "0") == "1"
 
 # Wrong access-code limit: this many consecutive wrong codes, each less than
 # FAILED_CODE_LOCK_MINUTES after the previous one, lock redemption until

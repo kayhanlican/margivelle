@@ -1,8 +1,13 @@
 """Tests for signup, login, logout, and the current-session endpoint."""
 
 import datetime
+import os
+import pathlib
 import sqlite3
+import subprocess
+import sys
 
+import pytest
 from conftest import JORDAN, login, query_one, run_sql
 from werkzeug.security import check_password_hash
 
@@ -157,3 +162,41 @@ def test_login_success_resets_count(client):
         "SELECT failed_login_attempts FROM users WHERE email = ?", (JORDAN,)
     )[0]
     assert attempts == 0
+
+
+# Session cookie over HTTPS ----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"), [(None, False), ("0", False), ("1", True)]
+)
+def test_secure_cookie_setting_comes_from_environment(value, expected):
+    """MARGIVELLE_SESSION_COOKIE_SECURE=1 turns the Secure flag on; default off."""
+    env = {
+        k: v for k, v in os.environ.items() if k != "MARGIVELLE_SESSION_COOKIE_SECURE"
+    }
+    if value is not None:
+        env["MARGIVELLE_SESSION_COOKIE_SECURE"] = value
+    printed = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import margivelle; print(margivelle.app.config['SESSION_COOKIE_SECURE'])",
+        ],
+        capture_output=True,
+        check=True,
+        cwd=pathlib.Path(__file__).resolve().parent.parent,
+        env=env,
+        text=True,
+    ).stdout.strip()
+    assert printed == str(expected)
+
+
+@pytest.mark.parametrize("secure", [False, True])
+def test_session_cookie_secure_flag(client, monkeypatch, secure):
+    """The login cookie is marked Secure exactly when the setting is on."""
+    monkeypatch.setitem(margivelle.app.config, "SESSION_COOKIE_SECURE", secure)
+    cookie = login(client, JORDAN).headers["Set-Cookie"]
+    assert cookie.startswith("session_id=")
+    assert "HttpOnly" in cookie
+    assert ("Secure" in cookie) is secure
