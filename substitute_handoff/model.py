@@ -31,9 +31,13 @@ def get_db():
 
 
 @substitute_handoff.app.teardown_appcontext
-def close_db(_):
-    """Close the database at the end of a request."""
+def close_db(_error):
+    """Close the database at the end of a request.
+
+    This never commits.  Every write runs inside a ``with connection:`` block,
+    which is the only place anything is committed.  Closing the connection
+    discards any write that was not committed that way.
+    """
     sqlite_db = flask.g.pop("sqlite_db", None)
     if sqlite_db is not None:
-        sqlite_db.commit()
         sqlite_db.close()

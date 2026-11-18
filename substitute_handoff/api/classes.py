@@ -1,359 +1,227 @@
-"""API endpoints for listing, creating, and deleting classes and dashboard statistics."""
+"""REST API for listing, creating, reading, updating, and deleting classes."""
 
-import sqlite3
 import uuid
 
 import flask
 
 import substitute_handoff
-from substitute_handoff.api.helpers import get_current_session
+from substitute_handoff.api.auth import (
+    ALL_SHARED,
+    get_owned_class,
+    get_viewable_class,
+    require_login,
+    require_role,
+    substitute_access_by_class,
+)
+from substitute_handoff.api.classroom import (
+    list_lesson_plans,
+    list_notes,
+    list_students,
+)
+from substitute_handoff.api.common import (
+    clean_class_fields,
+    read_json,
+    to_api_datetime,
+)
+from substitute_handoff.api.seating import list_seating_charts
+
+CLASS_FIELDS = ("name", "period", "room")
 
 
-def error_response(message, status):
-    """Return a JSON error response."""
-    return flask.jsonify({"message": message}), status
-
-
-def get_authenticated_user(connection):
-    """Return the signed-in user's database record, if any."""
-    session = get_current_session()
-    if session is None:
-        return None
-
+def list_teacher_classes(connection, user):
+    """Return the teacher's classes with roster and lesson-plan counts."""
     return connection.execute(
         """
-        SELECT user_id, role, school_id
-        FROM users
-        WHERE user_id = ?
-        """,
-        (session["user_id"],),
-    ).fetchone()
-
-
-def get_class_access(user_id, role):
-    """Return the SQL condition and parameters for accessible classes."""
-    if role == "teacher":
-        return ("c.teacher_id = ?", (user_id,))
-
-    if role == "substitute":
-        return (
-            """
-            EXISTS (
-                SELECT 1
-                FROM class_members AS cm
-                JOIN access_codes AS ac
-                    ON ac.access_code_id = cm.access_code_id
-                WHERE cm.class_id = c.class_id
-                    AND cm.user_id = ?
-                    AND cm.access_role = 'substitute'
-                    AND cm.revoked_at IS NULL
-                    AND cm.starts_at <= CURRENT_TIMESTAMP
-                    AND cm.expires_at > CURRENT_TIMESTAMP
-                    AND ac.revoked_at IS NULL
-                    AND ac.redeemed_by = cm.user_id
-                    AND ac.access_starts_at <= CURRENT_TIMESTAMP
-                    AND ac.access_ends_at > CURRENT_TIMESTAMP
-            )
-            """,
-            (user_id,),
-        )
-
-    if role == "admin":
-        return (
-            """
-            EXISTS (
-                SELECT 1
-                FROM users AS u
-                WHERE u.user_id = ?
-                    AND u.role = 'admin'
-                    AND u.school_id = c.school_id
-            )
-            """,
-            (user_id,),
-        )
-
-    return ("0", ())
-
-
-def get_dashboard_stats(connection, user_id, role, access_sql, access_params):
-    """Return lesson-plan and active-access-code counts for a dashboard."""
-    stats = {
-        "lesson_plan_count": 0,
-        "active_access_code_count": 0,
-    }
-
-    if role == "teacher":
-        lesson_plan_result = connection.execute(
-            """
-            SELECT COUNT(*) AS count
-            FROM lesson_plans AS lp
-            JOIN classes AS c
-                ON lp.class_id = c.class_id
-            WHERE c.teacher_id = ?
-            """,
-            (user_id,),
-        ).fetchone()
-
-        access_code_result = connection.execute(
-            """
-            SELECT COUNT(*) AS count
-            FROM access_codes AS ac
-            WHERE ac.teacher_id = ?
-                AND ac.revoked_at IS NULL
-                AND ac.access_starts_at <= CURRENT_TIMESTAMP
-                AND ac.access_ends_at > CURRENT_TIMESTAMP
-            """,
-            (user_id,),
-        ).fetchone()
-
-        stats["lesson_plan_count"] = lesson_plan_result["count"]
-        stats["active_access_code_count"] = access_code_result["count"]
-
-    elif role == "substitute":
-        lesson_plan_result = connection.execute(
-            f"""
-            SELECT COUNT(*) AS count
-            FROM lesson_plans AS lp
-            JOIN classes AS c
-                ON lp.class_id = c.class_id
-            WHERE {access_sql}
-            """,
-            access_params,
-        ).fetchone()
-
-        stats["lesson_plan_count"] = lesson_plan_result["count"]
-
-    return stats
-
-
-def get_teacher_substitute_access(connection, teacher_user_id):
-    """Return redeemed, unexpired substitute grants for a teacher's classes.
-
-    The same validity checks used by substitute classroom access apply here.
-    Grants that start in the future are included as upcoming; unredeemed
-    codes, expired grants, and revoked grants are excluded.
-    """
-    rows = connection.execute(
-        """
         SELECT
-            cm.class_id,
-            cm.membership_id,
-            cm.user_id AS substitute_user_id,
-            u.fullname AS substitute_name,
-            MAX(cm.starts_at, ac.access_starts_at) AS starts_at,
-            MIN(cm.expires_at, ac.access_ends_at) AS expires_at,
-            CASE
-                WHEN cm.starts_at <= CURRENT_TIMESTAMP
-                    AND ac.access_starts_at <= CURRENT_TIMESTAMP
-                THEN 'active'
-                ELSE 'upcoming'
-            END AS status
-        FROM class_members AS cm
-        JOIN classes AS c ON c.class_id = cm.class_id
-        JOIN users AS u ON u.user_id = cm.user_id
-        JOIN access_codes AS ac ON ac.access_code_id = cm.access_code_id
-        WHERE c.teacher_id = ?
-            AND cm.access_role = 'substitute'
-            AND u.role = 'substitute'
-            AND cm.revoked_at IS NULL
-            AND ac.revoked_at IS NULL
-            AND ac.redeemed_by = cm.user_id
-            AND cm.starts_at IS NOT NULL
-            AND cm.expires_at > CURRENT_TIMESTAMP
-            AND ac.access_ends_at > CURRENT_TIMESTAMP
-        ORDER BY
-            cm.class_id,
-            CASE
-                WHEN cm.starts_at <= CURRENT_TIMESTAMP
-                    AND ac.access_starts_at <= CURRENT_TIMESTAMP
-                THEN 0 ELSE 1 END,
-            expires_at,
-            u.fullname
+            classes.class_uuid,
+            classes.name,
+            classes.period,
+            classes.room,
+            (SELECT COUNT(*) FROM students
+             WHERE students.class_id = classes.class_id) AS student_count,
+            (SELECT COUNT(*) FROM lesson_plans
+             WHERE lesson_plans.class_id = classes.class_id) AS lesson_plan_count
+        FROM classes
+        WHERE classes.teacher_id = ?
+        ORDER BY classes.period, classes.name
         """,
-        (teacher_user_id,),
+        (user["user_id"],),
     ).fetchall()
 
-    access_by_class = {}
+
+def list_substitute_classes(connection, user):
+    """Return the classes a substitute can view right now and what is shared."""
+    access = substitute_access_by_class(user["user_id"])
+    if not access:
+        return []
+
+    placeholders = ", ".join("?" for _ in access)
+    rows = connection.execute(
+        f"""
+        SELECT
+            classes.class_id,
+            classes.class_uuid,
+            classes.name,
+            classes.period,
+            classes.room,
+            teachers.fullname AS teacher_name,
+            schools.name AS school_name,
+            COUNT(lesson_plans.lesson_plan_id) AS lesson_plan_count
+        FROM classes
+        JOIN users AS teachers ON teachers.user_id = classes.teacher_id
+        JOIN schools ON schools.school_id = teachers.school_id
+        LEFT JOIN lesson_plans ON lesson_plans.class_id = classes.class_id
+        WHERE classes.class_id IN ({placeholders})
+        GROUP BY classes.class_id
+        ORDER BY classes.period, classes.name
+        """,
+        tuple(access),
+    ).fetchall()
+
+    classes = []
     for row in rows:
-        grant = dict(row)
-        class_id = grant.pop("class_id")
-        access_by_class.setdefault(class_id, []).append(grant)
-    return access_by_class
+        class_access = access[row.pop("class_id")]
+        shared = {key: class_access[key] for key in ALL_SHARED}
+        if not shared["lesson_plans"]:
+            row["lesson_plan_count"] = None
+        row["shared"] = shared
+        row["access_ends_at"] = to_api_datetime(class_access["ends_at"])
+        classes.append(row)
+    return classes
 
 
-def validate_new_class(data):
-    """Validate the class name, period, and room from a creation request."""
-    if not isinstance(data, dict):
-        return None, "Invalid JSON body."
-
-    if set(data) - {"name", "period", "room"}:
-        return None, "Unknown class fields provided."
-
-    name = data.get("name")
-    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 200:
-        return None, "name must be a nonempty string of at most 200 characters."
-
-    period = data.get("period")
-    if period is not None and (
-        isinstance(period, bool) or not isinstance(period, int) or not 1 <= period <= 20
-    ):
-        return None, "period must be an integer from 1 to 20 or null."
-
-    room = data.get("room")
-    if room is not None and (not isinstance(room, str) or len(room.strip()) > 100):
-        return None, "room must be a string of at most 100 characters or null."
-    if isinstance(room, str):
-        room = room.strip() or None
-
-    return {"name": name.strip(), "period": period, "room": room}, None
+def list_admin_classes(connection, user):
+    """Return the directory of classes taught at the admin's school."""
+    return connection.execute(
+        """
+        SELECT
+            classes.class_uuid,
+            classes.name,
+            classes.period,
+            classes.room,
+            schools.name AS school_name,
+            COUNT(students.student_id) AS student_count
+        FROM classes
+        JOIN users AS teachers ON teachers.user_id = classes.teacher_id
+        JOIN schools ON schools.school_id = teachers.school_id
+        LEFT JOIN students ON students.class_id = classes.class_id
+        WHERE teachers.school_id = ?
+        GROUP BY classes.class_id
+        ORDER BY classes.period, classes.name
+        """,
+        (user["school_id"],),
+    ).fetchall()
 
 
 @substitute_handoff.app.route("/api/v1/classes", methods=["GET"])
-def get_classes():
-    """Return accessible classes and dashboard statistics."""
+def list_classes():
+    """Return a list of the classes this user may see.
+
+    The fields depend on the role (see list_*_classes).
+    """
+    user = require_login()
     connection = substitute_handoff.model.get_db()
-    user = get_authenticated_user(connection)
-    if user is None:
-        return error_response("Unauthorized", 401)
-
-    user_id = user["user_id"]
-    role = user["role"]
-    access_sql, access_params = get_class_access(user_id, role)
-
-    classes = connection.execute(
-        f"""
-        SELECT
-            c.class_id,
-            c.class_uuid,
-            c.name,
-            c.period,
-            c.room,
-            s.name AS school_name,
-            COUNT(DISTINCT e.student_id) AS student_count
-        FROM classes AS c
-        JOIN schools AS s
-            ON c.school_id = s.school_id
-        LEFT JOIN class_enrollments AS e
-            ON c.class_id = e.class_id
-        WHERE {access_sql}
-        GROUP BY c.class_id
-        ORDER BY c.period, c.name
-        """,
-        access_params,
-    ).fetchall()
-
-    stats = get_dashboard_stats(
-        connection,
-        user_id,
-        role,
-        access_sql,
-        access_params,
-    )
-
-    access_by_class = (
-        get_teacher_substitute_access(connection, user_id) if role == "teacher" else {}
-    )
-    class_list = []
-    for class_row in classes:
-        classroom = dict(class_row)
-        if role == "teacher":
-            classroom["substitute_access"] = access_by_class.get(
-                classroom["class_id"], []
-            )
-        class_list.append(classroom)
-
-    return flask.jsonify(
-        {
-            "classes": class_list,
-            "stats": stats,
-        }
-    ), 200
+    if user["role"] == "teacher":
+        return flask.jsonify(list_teacher_classes(connection, user)), 200
+    if user["role"] == "substitute":
+        return flask.jsonify(list_substitute_classes(connection, user)), 200
+    return flask.jsonify(list_admin_classes(connection, user)), 200
 
 
 @substitute_handoff.app.route("/api/v1/classes", methods=["POST"])
 def create_class():
-    """Create a class and a permanent membership for its teacher."""
-    connection = substitute_handoff.model.get_db()
-    user = get_authenticated_user(connection)
-    if user is None:
-        return error_response("Unauthorized", 401)
-    if user["role"] != "teacher":
-        return error_response("Only teachers can create classes.", 403)
-    if user["school_id"] is None:
-        return error_response("Your account must belong to a school.", 400)
-
-    data, message = validate_new_class(flask.request.get_json(silent=True))
-    if message:
-        return error_response(message, 400)
+    """Create a class owned by the logged-in teacher."""
+    user = require_login()
+    require_role(user, "teacher")
+    data = read_json(CLASS_FIELDS, ("name",))
+    fields = {"period": None, "room": None, **clean_class_fields(data)}
 
     class_uuid = str(uuid.uuid4())
-    try:
-        with connection:
-            cursor = connection.execute(
-                """
-                INSERT INTO classes
-                    (class_uuid, teacher_id, school_id, name, period, room)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    class_uuid,
-                    user["user_id"],
-                    user["school_id"],
-                    data["name"],
-                    data["period"],
-                    data["room"],
-                ),
-            )
-            class_id = cursor.lastrowid
-            connection.execute(
-                """
-                INSERT INTO class_members (class_id, user_id, access_role)
-                VALUES (?, ?, 'teacher')
-                """,
-                (class_id, user["user_id"]),
-            )
-    except sqlite3.IntegrityError:
-        return error_response("Unable to create class.", 409)
+    connection = substitute_handoff.model.get_db()
+    with connection:
+        connection.execute(
+            """
+            INSERT INTO classes (class_uuid, teacher_id, name, period, room)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                class_uuid,
+                user["user_id"],
+                fields["name"],
+                fields["period"],
+                fields["room"],
+            ),
+        )
 
-    return flask.jsonify(
-        {
-            "class_id": class_id,
-            "class_uuid": class_uuid,
-            "name": data["name"],
-            "period": data["period"],
-            "room": data["room"],
-        }
-    ), 201
+    return flask.jsonify({"class_uuid": class_uuid, **fields}), 201
+
+
+@substitute_handoff.app.route("/api/v1/classes/<uuid:class_uuid>", methods=["GET"])
+def get_class_detail(class_uuid):
+    """Return a class with the content categories this user may see.
+
+    A category that is not shared is omitted, so "not shared" cannot be
+    confused with "empty".
+    """
+    user = require_login()
+    classroom, shared = get_viewable_class(user, class_uuid)
+    connection = substitute_handoff.model.get_db()
+    class_id = classroom["class_id"]
+
+    detail = {
+        "class": {
+            "class_uuid": classroom["class_uuid"],
+            "name": classroom["name"],
+            "period": classroom["period"],
+            "room": classroom["room"],
+            "teacher_name": classroom["teacher_name"],
+            "school_name": classroom["school_name"],
+        },
+        "can_edit": classroom["teacher_id"] == user["user_id"],
+        "shared": shared,
+    }
+    if shared["lesson_plans"]:
+        detail["lesson_plans"] = list_lesson_plans(connection, class_id)
+    if shared["notes"]:
+        detail["notes"] = list_notes(connection, class_id)
+    if shared["roster"]:
+        detail["students"] = list_students(connection, class_id)
+    if shared["seating_chart"]:
+        detail["seating_charts"] = list_seating_charts(connection, class_id)
+    return flask.jsonify(detail), 200
+
+
+@substitute_handoff.app.route("/api/v1/classes/<uuid:class_uuid>", methods=["PATCH"])
+def update_class(class_uuid):
+    """Change the name, period, or room of an owned class."""
+    user = require_login()
+    classroom = get_owned_class(user, class_uuid)
+    data = read_json(CLASS_FIELDS)
+    fields = {
+        "name": classroom["name"],
+        "period": classroom["period"],
+        "room": classroom["room"],
+        **clean_class_fields(data),
+    }
+
+    connection = substitute_handoff.model.get_db()
+    with connection:
+        connection.execute(
+            "UPDATE classes SET name = ?, period = ?, room = ? WHERE class_id = ?",
+            (fields["name"], fields["period"], fields["room"], classroom["class_id"]),
+        )
+
+    return flask.jsonify({"class_uuid": classroom["class_uuid"], **fields}), 200
 
 
 @substitute_handoff.app.route("/api/v1/classes/<uuid:class_uuid>", methods=["DELETE"])
 def delete_class(class_uuid):
-    """Delete a teacher-owned class and its dependent classroom resources."""
+    """Delete an owned class and everything in it."""
+    user = require_login()
+    classroom = get_owned_class(user, class_uuid)
     connection = substitute_handoff.model.get_db()
-    user = get_authenticated_user(connection)
-    if user is None:
-        return error_response("Unauthorized", 401)
-    if user["role"] != "teacher":
-        return error_response("Only teachers can delete classes.", 403)
-
-    classroom = connection.execute(
-        """
-        SELECT class_id
-        FROM classes
-        WHERE class_uuid = ? AND teacher_id = ?
-        """,
-        (str(class_uuid), user["user_id"]),
-    ).fetchone()
-    if classroom is None:
-        return error_response("Class not found.", 404)
-
-    try:
-        with connection:
-            connection.execute(
-                "DELETE FROM classes WHERE class_id = ? AND teacher_id = ?",
-                (classroom["class_id"], user["user_id"]),
-            )
-    except sqlite3.IntegrityError:
-        return error_response("Unable to delete class.", 409)
-
-    return flask.jsonify({"message": "Class deleted successfully."}), 200
+    with connection:
+        connection.execute(
+            "DELETE FROM classes WHERE class_id = ?", (classroom["class_id"],)
+        )
+    return "", 204

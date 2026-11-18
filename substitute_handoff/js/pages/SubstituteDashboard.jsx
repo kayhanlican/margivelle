@@ -97,7 +97,7 @@ export default function SubstituteDashboard({ user }) {
         accessibleClasses.map(async (classroom) => {
           try {
             const response = await fetch(
-              `/api/v1/classes/${classroom.class_id}`,
+              `/api/v1/classes/${classroom.class_uuid}`,
             );
 
             if (!response.ok) return null;

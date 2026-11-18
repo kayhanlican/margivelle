@@ -52,6 +52,10 @@ ignore = [
     "D300",  # triple-single-quotes
 ]
 
+[tool.ruff.lint.pylint]
+# send_access_code_email() takes the six values its email needs.
+max-args = 6
+
 [tool.ruff.lint.pydocstyle]
 convention = "pep257"
 

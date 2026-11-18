@@ -2,14 +2,25 @@
 
 Every test gets a fresh database built from sql/schema.sql and sql/data.sql.
 Seed accounts all use the password "password123".
+
+Seed facts tests may rely on (everything else is created by the tests):
+- Users: Jordan Lee (teacher, school 1), Morgan Chen (admin, school 1),
+  Taylor Brooks and Alex Rivera (substitutes), Riley Park (teacher,
+  school 1), Sam Ortiz (teacher, school 2), Pat Kim (admin, school 2).
+- Taylor has an active seed code for Jordan's classes 1-3, so tests that
+  need "no access" use classes they create themselves.
+- Sam's class is the only class at school 2.
 """
 
+import datetime
 import pathlib
 import sqlite3
 
 import pytest
 
 import substitute_handoff
+from substitute_handoff.api.access_codes import generate_code
+from substitute_handoff.api.common import db_time
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 SEED_PASSWORD = "password123"
@@ -27,6 +38,8 @@ def client_fixture(tmp_path, monkeypatch):
     app = substitute_handoff.app
     monkeypatch.setitem(app.config, "DATABASE_FILENAME", db_path)
     monkeypatch.setitem(app.config, "TESTING", True)
+    monkeypatch.setitem(app.config, "MAIL_SUPPRESS", True)
+    substitute_handoff.mail.SENT_EMAILS.clear()
 
     with app.test_client() as client:
         yield client
@@ -44,6 +57,9 @@ JORDAN = "jordan.lee@example.com"
 MORGAN = "morgan.chen@example.com"
 TAYLOR = "taylor.brooks@example.com"
 ALEX = "alex.rivera@example.com"
+RILEY = "riley.park@example.com"
+SAM = "sam.ortiz@example.com"
+PAT = "pat.kim@example.com"
 
 
 def create_class(client, name="Test Class", period=None, room=None):
@@ -63,4 +79,92 @@ def add_student(client, class_uuid, fullname):
         json={"fullname": fullname},
     )
     assert response.status_code == 201
-    return response.get_json()["student"]["student_id"]
+    return response.get_json()["student_id"]
+
+
+def db_path():
+    """Return the path of the test database."""
+    return substitute_handoff.app.config["DATABASE_FILENAME"]
+
+
+def run_sql(sql, parameters=()):
+    """Run one write statement against the test database and commit it."""
+    connection = sqlite3.connect(db_path())
+    connection.execute("PRAGMA foreign_keys = ON")
+    with connection:
+        cursor = connection.execute(sql, parameters)
+    connection.close()
+    return cursor
+
+
+def query_one(sql, parameters=()):
+    """Return the first row of a query against the test database."""
+    connection = sqlite3.connect(db_path())
+    row = connection.execute(sql, parameters).fetchone()
+    connection.close()
+    return row
+
+
+def class_id_of(class_uuid):
+    """Return the integer id of a class (tests only; the API uses UUIDs)."""
+    return query_one(
+        "SELECT class_id FROM classes WHERE class_uuid = ?", (class_uuid,)
+    )[0]
+
+
+def user_id_of(email):
+    """Return the user id for an email."""
+    return query_one("SELECT user_id FROM users WHERE email = ?", (email,))[0]
+
+
+def insert_access_code(  # noqa: PLR0913 (test helper with keyword options)
+    class_uuids,
+    *,
+    code=None,
+    teacher=JORDAN,
+    starts_at=None,
+    ends_at=None,
+    shared=("lesson_plans",),
+    recipient_email=None,
+    redeemed_by=None,
+    revoked_at=None,
+):
+    """Insert an access code directly and return its id.
+
+    By default the window is one hour ago to one hour from now.  shared lists
+    the categories to share.  redeemed_by is an email.
+    """
+    hour = datetime.timedelta(hours=1)
+    connection = sqlite3.connect(db_path())
+    connection.execute("PRAGMA foreign_keys = ON")
+    with connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO access_codes (
+                code, teacher_id, starts_at, ends_at, share_lesson_plans,
+                share_notes, share_roster, share_seating_chart, recipient_email,
+                revoked_at, redeemed_by, redeemed_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                code or generate_code(),
+                user_id_of(teacher),
+                starts_at or db_time(-hour),
+                ends_at or db_time(hour),
+                "lesson_plans" in shared,
+                "notes" in shared,
+                "roster" in shared,
+                "seating_chart" in shared,
+                recipient_email,
+                revoked_at,
+                user_id_of(redeemed_by) if redeemed_by else None,
+                db_time() if redeemed_by else None,
+            ),
+        )
+        connection.executemany(
+            "INSERT INTO access_code_classes (access_code_id, class_id) VALUES (?, ?)",
+            [(cursor.lastrowid, class_id_of(uuid)) for uuid in class_uuids],
+        )
+    connection.close()
+    return cursor.lastrowid

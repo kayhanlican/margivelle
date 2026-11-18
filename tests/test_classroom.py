@@ -27,17 +27,17 @@ def test_lesson_plan_crud(client, class_uuid):
         json={"title": "Fractions", "content": "Do p. 1", "lesson_date": "2030-01-02"},
     )
     assert response.status_code == 201
-    plan = response.get_json()["lesson_plan"]
+    plan = response.get_json()
     assert plan["title"] == "Fractions"
     assert plan["lesson_date"] == "2030-01-02"
 
     plan_url = f"{url}/{plan['lesson_plan_id']}"
     response = client.patch(plan_url, json={"title": "Decimals"})
     assert response.status_code == 200
-    assert response.get_json()["lesson_plan"]["title"] == "Decimals"
-    assert response.get_json()["lesson_plan"]["content"] == "Do p. 1"
+    assert response.get_json()["title"] == "Decimals"
+    assert response.get_json()["content"] == "Do p. 1"
 
-    assert client.delete(plan_url).status_code == 200
+    assert client.delete(plan_url).status_code == 204
     assert detail(client, class_uuid)["lesson_plans"] == []
 
 
@@ -71,14 +71,14 @@ def test_note_crud(client, class_uuid):
     url = f"/api/v1/classes/{class_uuid}/notes"
     response = client.post(url, json={"title": "Fire drill", "content": "Exit left"})
     assert response.status_code == 201
-    note = response.get_json()["note"]
+    note = response.get_json()
 
     note_url = f"{url}/{note['note_id']}"
     response = client.patch(note_url, json={"content": "Exit right"})
     assert response.status_code == 200
-    assert response.get_json()["note"]["content"] == "Exit right"
+    assert response.get_json()["content"] == "Exit right"
 
-    assert client.delete(note_url).status_code == 200
+    assert client.delete(note_url).status_code == 204
     assert detail(client, class_uuid)["notes"] == []
 
 
@@ -104,12 +104,12 @@ def test_add_rename_remove_student(client, class_uuid):
 
     response = client.patch(url, json={"fullname": "Ada King"})
     assert response.status_code == 200
-    assert response.get_json()["student"]["fullname"] == "Ada King"
+    assert response.get_json()["fullname"] == "Ada King"
     assert detail(client, class_uuid)["students"] == [
         {"student_id": student_id, "fullname": "Ada King"}
     ]
 
-    assert client.delete(url).status_code == 200
+    assert client.delete(url).status_code == 204
     assert detail(client, class_uuid)["students"] == []
 
 
@@ -172,7 +172,7 @@ def test_seating_chart_crud(client, class_uuid):
     seats = {(a["student_id"], a["row"], a["column"]) for a in chart["assignments"]}
     assert seats == {(ada, 2, 3), (bob, 1, 1)}
 
-    assert client.delete(url).status_code == 200
+    assert client.delete(url).status_code == 204
     assert detail(client, class_uuid)["seating_charts"] == []
 
 
@@ -210,3 +210,26 @@ def test_shrinking_chart_over_occupied_seat_rejected(client, class_uuid):
     url = f"/api/v1/classes/{class_uuid}/seating-charts/{chart_id}"
     assert client.patch(url, json={"row_count": 1}).status_code == 400
     assert client.patch(url, json={"column_count": 4}).status_code == 200
+
+
+def test_rename_affects_only_this_class(client, class_uuid):
+    """Students belong to one class; renaming one changes nothing elsewhere."""
+    student_id = add_student(client, class_uuid, "Same Name")
+    other_uuid = create_class(client, "Other")["class_uuid"]
+    other_id = add_student(client, other_uuid, "Same Name")
+    client.patch(
+        f"/api/v1/classes/{class_uuid}/students/{student_id}",
+        json={"fullname": "Renamed"},
+    )
+    assert detail(client, other_uuid)["students"] == [
+        {"student_id": other_id, "fullname": "Same Name"}
+    ]
+
+
+def test_student_from_other_class_is_404(client, class_uuid):
+    """A student id in the URL must belong to the class in the URL."""
+    other_uuid = create_class(client, "Other")["class_uuid"]
+    other_id = add_student(client, other_uuid, "Elsewhere")
+    url = f"/api/v1/classes/{class_uuid}/students/{other_id}"
+    assert client.patch(url, json={"fullname": "X"}).status_code == 404
+    assert client.delete(url).status_code == 404

@@ -1,6 +1,31 @@
 # Substitute Handoff — Architecture and Refactoring Proposal
 
 Status: **Final. Design approved and revised after independent review.** Next step: implementation.
+**Section 0 records revisions made during implementation; where it conflicts
+with a later section, Section 0 wins.**
+
+---
+
+## 0. Revisions made during implementation
+
+The product scope, security rules, schema (Section 5), access-code workflow
+(Section 6), and transaction rules (Section 7.4) are unchanged. These changes
+simplify the API contract and the frontend architecture after reading the
+actual code.
+
+| # | Change | Why |
+|---|---|---|
+| R1 | **Classes are identified only by `class_uuid` in the API.** `POST /access-codes` takes `class_uuids` (not `class_ids`); no response contains `class_id`. | Integer ids leaked out only so the access-code form could build a request. One public identifier everywhere is simpler and hides row counts. |
+| R2 | **Writes return the resource itself, not a wrapper.** `POST`/`PATCH` respond with the created/updated object (`{lesson_plan_id, ...}`, not `{"lesson_plan": {...}}`). `DELETE` responds `204` with no body. | Today create/update responses use four different shapes (bare, `{lesson_plan}`, `{student}`, `{message}`). One rule removes guessing on the client. |
+| R3 | **No `stats` objects in `GET /classes`.** Teacher classes carry `student_count` and `lesson_plan_count`; the dashboard sums them and counts active codes from `GET /access-codes`. Admin rows keep `student_count`. | The server computed "active code" in SQL while access-code status is computed in Python; deriving the count from the code list leaves one definition. Admin stats were always zero. |
+| R4 | **`PATCH /accounts/<user_id>` is removed.** | No page uses it and account editing is not in the product scope; it was an untested authorization surface. |
+| R5 | **Seating charts live in `api/seating.py`** (Section 7.1's own >400-line rule). `classroom.py` exposes `list_lesson_plans/notes/students` and `seating.py` exposes `list_seating_charts`, which the class-detail route reuses, so each content query exists once. | Avoids duplicating content queries between the detail route and the CRUD routes. |
+| R6 | **Frontend data flow: the server is the single source of truth.** After any mutation a page re-fetches the resource it shows (e.g. the class detail) instead of patching local state by hand. A small `useApiData(path)` hook in `api.js` returns `{data, error, loading, reload}` and replaces the per-page loading/error/fetch boilerplate. | Every page currently re-implements loading/error state and hand-merges server responses into local state (a source of stale-UI bugs). One fetch path plus reload is simpler; the data sizes are tiny. |
+| R7 | **Frontend components by responsibility.** `ClassroomPage` (data loading, tabs) delegates to `ContentSection` (list + add/edit/delete for lesson plans, notes, students), `ItemEditorModal`, `ConfirmDialog`, `SeatingChartView`, and `SeatingChartEditor`. Dashboards use `DashboardLayout`. Role-independent helpers live in `api.js` and `dates.js`. | Replaces one 1,466-line page and one 1,017-line page with components that each own one job. |
+| R8 | **Datetimes in all responses** (`created_at`, `updated_at`, access windows) use the ISO `...Z` format of Section 8.1, including lesson plans and notes. | One time format; the client never guesses whether a string is UTC. |
+
+Tests in Section 10 follow these contracts (e.g. `test_accounts.py` no longer
+covers account editing).
 Audience: a developer (or a fresh Claude Code session) with no access to earlier
 design discussions. Everything needed to execute this plan is in this file and
 the repository.
@@ -9,6 +34,7 @@ the repository.
 
 ## Table of contents
 
+0. Revisions made during implementation
 1. Context
 2. Goals, scope, and non-goals
 3. Engineering constraints (read before writing any code)
