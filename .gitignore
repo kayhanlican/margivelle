@@ -77,3 +77,6 @@ Desktop.ini
 # Google Drive and Dropbox
 Icon
 .dropbox*
+
+# Planning documents (never commit)
+docs/

@@ -5,18 +5,11 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "substitute-handoff"
 version = "1.0.0"
-dependencies = [
-    "arrow",
-    "bs4",
-    "Flask",
-    "pdbp",
-    "pytest",
-    "pytest-mock",
-    "python-dotenv",
-    "requests",
-    "ruff",
-]
+dependencies = ["Flask"]
 requires-python = ">=3.12"
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
 
 [tool.setuptools]
 packages = ["substitute_handoff"]

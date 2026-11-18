@@ -4,7 +4,7 @@ set -Eeuo pipefail
 # Make sure database exists
 if [ ! -e var/substitute_handoff.sqlite3 ]; then
   echo "Error: can't find database var/substitute_handoff.sqlite3"
-  echo "Try: ./bin/substitute_handoffdb create"
+  echo "Try: ./bin/substitute_handoff_db create"
   exit 1
 fi
 
