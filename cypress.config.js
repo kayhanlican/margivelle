@@ -53,10 +53,10 @@ export default defineConfig({
       // The object methods passed into on("task", {}) are functions we can call using
       // cy.task() that execute arbitrary Node.js code.
       on("task", {
-        // When a test runs cy.task("seedDb"), run `./bin/chat485db` from the directory
-        // Cypress was initially run in, which should be the solution directory.
+        // When a test runs cy.task("seedDb"), run `./bin/substitute_handoff_db reset`
+        // from the directory Cypress was initially run in (the repository root).
         seedDb() {
-          const executable = path.join(process.env.PWD, "bin/chat485db");
+          const executable = path.join(process.env.PWD, "bin/substitute_handoff_db");
           return execFile(executable, ["reset"], {
             cwd: process.env.PWD,
           });

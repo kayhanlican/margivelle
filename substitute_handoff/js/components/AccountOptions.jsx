@@ -31,11 +31,6 @@ export default function AccountOptions({ page = "login" }) {
             Teacher? <Link to="/request-account">Request Access</Link>
           </p>
         )}
-
-        <p className="account-options-row">
-          Representing a school? <Link to="/contact">Contact Our Team</Link> to
-          discuss pricing and onboarding.
-        </p>
       </div>
     </div>
   );

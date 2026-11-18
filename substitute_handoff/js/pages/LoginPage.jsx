@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { apiRequest } from "../api.js";
 import SiteHeader from "../components/SiteHeader.jsx";
 import AccountOptions from "../components/AccountOptions.jsx";
 import {
@@ -43,27 +44,13 @@ export default function LoginPage() {
     setMessage("");
 
     try {
-      const response = await fetch("/api/v1/accounts/sessions", {
+      await apiRequest("/api/v1/accounts/sessions", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email: form.email,
-          password: form.password,
-        }),
+        body: { email: form.email, password: form.password },
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        setMessage(data.message || "Invalid email or password.");
-        return;
-      }
-
       navigate("/dashboard", { replace: true });
-    } catch {
-      setMessage("Unable to connect to the server. Please try again.");
+    } catch (err) {
+      setMessage(err.message);
     } finally {
       setLoading(false);
     }

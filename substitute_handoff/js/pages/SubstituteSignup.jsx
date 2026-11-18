@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+import { apiRequest } from "../api.js";
 import SiteHeader from "../components/SiteHeader.jsx";
 import AccountOptions from "../components/AccountOptions.jsx";
 import {
@@ -11,6 +14,7 @@ import {
 } from "lucide-react";
 
 export default function SubstituteSignup() {
+  const navigate = useNavigate();
   const [form, setForm] = useState({
     fullname: "",
     email: "",
@@ -51,29 +55,18 @@ export default function SubstituteSignup() {
     setError("");
 
     try {
-      const response = await fetch("/api/v1/accounts", {
+      // The server creates the session and sets the cookie.
+      await apiRequest("/api/v1/accounts", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+        body: {
           fullname: form.fullname,
           email: form.email,
           password: form.password,
-        }),
+        },
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        setError(data.message);
-        return;
-      }
-
-      // Flask creates the session and sets the cookie.
-      window.location.href = "/dashboard";
-    } catch {
-      setError("Unable to connect to the server. Please try again.");
+      navigate("/dashboard", { replace: true });
+    } catch (err) {
+      setError(err.message);
     } finally {
       setLoading(false);
     }

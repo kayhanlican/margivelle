@@ -5,7 +5,7 @@ import LoginPage from "./pages/LoginPage";
 import RequestAccessPage from "./pages/RequestAccessPage";
 import SubstituteSignup from "./pages/SubstituteSignup";
 import DashboardRouter from "./pages/DashboardRouter";
-import ClassroomPage from "./pages/ClassroomPage";
+import ClassroomPage from "./pages/classroom/ClassroomPage.jsx";
 
 export default function App() {
   return (

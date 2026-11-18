@@ -57,7 +57,7 @@
 .signup-eyebrow {
     display: inline-block;
     margin-bottom: 17px;
-    color: #0051e8;
+    color: var(--color-primary);
     font-size: 11px;
     font-weight: 800;
     letter-spacing: 1.5px;
@@ -125,7 +125,7 @@
     border: 1px solid #d1e2ff;
     border-radius: 12px;
     background: #ffffff;
-    color: #0051e8;
+    color: var(--color-primary);
 }
 
 .login-benefit-icon svg,
@@ -206,7 +206,7 @@
 .signup-form-eyebrow {
     display: block;
     margin-bottom: 9px;
-    color: #0051e8;
+    color: var(--color-primary);
     font-size: 11px;
     font-weight: 800;
     letter-spacing: 1.4px;
@@ -278,7 +278,7 @@
 }
 
 .login-input-wrapper:focus-within {
-    border-color: #2563eb;
+    border-color: var(--color-primary-bright);
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
@@ -332,7 +332,7 @@
 }
 
 .signup-field input:focus {
-    border-color: #2563eb;
+    border-color: var(--color-primary-bright);
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
@@ -357,7 +357,7 @@
 
     border: none;
     background: transparent;
-    color: #64748b;
+    color: var(--color-text-muted);
     cursor: pointer;
 }
 
@@ -370,7 +370,7 @@
 
 .password-toggle:hover,
 .signup-password-toggle:hover {
-    color: #2563eb;
+    color: var(--color-primary-bright);
 }
 
 .signup-hint {
@@ -397,7 +397,7 @@
 
     border: none;
     background: transparent;
-    color: #0051e8;
+    color: var(--color-primary);
 
     font-family: inherit;
     font-size: 14px;
@@ -427,7 +427,7 @@
 
     border: none;
     border-radius: 9px;
-    background: #2563eb;
+    background: var(--color-primary-bright);
     color: #ffffff;
 
     font-family: inherit;
@@ -502,7 +502,7 @@
 }
 
 .request-textarea:focus {
-    border-color: #2563eb;
+    border-color: var(--color-primary-bright);
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
@@ -564,7 +564,7 @@
 }
 
 .account-options a {
-    color: #0051e8;
+    color: var(--color-primary);
     font-weight: 700;
     text-decoration: none;
 }

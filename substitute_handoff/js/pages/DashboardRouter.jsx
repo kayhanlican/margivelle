@@ -1,50 +1,16 @@
-import { useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { useApiData } from "../api.js";
+import AdminDashboard from "./AdminDashboard.jsx";
+import SubstituteDashboard from "./SubstituteDashboard.jsx";
+import TeacherDashboard from "./TeacherDashboard.jsx";
 
-import SubstituteDashboard from "./SubstituteDashboard";
-import TeacherDashboard from "./TeacherDashboard";
-import AdminDashboard from "./AdminDashboard";
-
+// Loads the logged-in user once and shows the dashboard for their role.
+// apiRequest() sends a logged-out visitor to /login.
 export default function DashboardRouter() {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const { data: user, error } = useApiData("/api/v1/accounts/sessions/me");
 
-  useEffect(() => {
-    fetch("/api/v1/accounts/sessions/me")
-      .then((response) => {
-        if (!response.ok) {
-          return null;
-        }
-        return response.json();
-      })
-      .then((data) => {
-        setUser(data);
-        setLoading(false);
-      })
-      .catch(() => {
-        setLoading(false);
-      });
-  }, []);
-
-  if (loading) {
-    return <p>Loading...</p>;
-  }
-
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
-
-  if (user.role === "substitute") {
-    return <SubstituteDashboard user={user} />;
-  }
-
-  if (user.role === "teacher") {
-    return <TeacherDashboard user={user} />;
-  }
-
-  if (user.role === "admin") {
-    return <AdminDashboard user={user} />;
-  }
-
-  return <p>Unknown user role.</p>;
+  if (error) return <p className="dashboard-error">{error}</p>;
+  if (!user) return <p>Loading...</p>;
+  if (user.role === "teacher") return <TeacherDashboard user={user} />;
+  if (user.role === "substitute") return <SubstituteDashboard user={user} />;
+  return <AdminDashboard user={user} />;
 }

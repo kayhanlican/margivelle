@@ -6,8 +6,8 @@ set -Eeuo pipefail
 set -x
 
 # Frontend style
-npx eslint substitute_handoff/js
-npx prettier --check substitute_handoff/js
+npx eslint substitute_handoff/js tests/cypress
+npx prettier --check substitute_handoff/js tests/cypress
 
 # Backend style
 ruff check substitute_handoff tests

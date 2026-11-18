@@ -41,7 +41,7 @@
     width: 32px;
     height: 32px;
     flex-shrink: 0;
-    color: #0051e8;
+    color: var(--color-primary);
 }
 
 /* ==========================================
@@ -65,7 +65,7 @@
 }
 
 .unified-header .header-nav-link:hover {
-    color: #0051e8;
+    color: var(--color-primary);
 }
 
 /* ==========================================
@@ -100,9 +100,9 @@
 /* Log In */
 
 .unified-header .header-login-button {
-    color: #0051e8;
+    color: var(--color-primary);
     background: #ffffff;
-    border: 1.5px solid #0051e8;
+    border: 1.5px solid var(--color-primary);
 }
 
 .unified-header .header-login-button:hover {
@@ -113,8 +113,8 @@
 
 .unified-header .header-signup-button {
     color: #ffffff;
-    background: #0051e8;
-    border: 1.5px solid #0051e8;
+    background: var(--color-primary);
+    border: 1.5px solid var(--color-primary);
 }
 
 .unified-header .header-signup-button:hover {
@@ -125,7 +125,7 @@
 /* Request Access */
 
 .unified-header .header-request-button {
-    color: #0051e8;
+    color: var(--color-primary);
     background: #eef4ff;
     border: 1.5px solid #d6e4ff;
 }
@@ -144,7 +144,7 @@
     align-items: center;
     gap: 10px;
 
-    color: #0051e8;
+    color: var(--color-primary);
     font-size: 15px;
     font-weight: 700;
     line-height: 1.2;
