@@ -7,6 +7,18 @@ tracked in [cypress/COVERAGE.md](cypress/COVERAGE.md).
 
 The commands below run the pytest suite; they do not launch the browser suite.
 
+For six simple Given/When/Then backend examples without Cypress or a running
+server, use:
+
+```bash
+env/bin/python -m pytest tests/test_simple_backend.py -v
+```
+
+These cover login, incorrect passwords, class creation, note persistence,
+substitute edit denial, and logout. All six passed in their dedicated run. Their
+Appendix A tables are Tests 29–34 at the bottom of [TEST_REPORT.md](../TEST_REPORT.md).
+They are also discovered automatically by the full pytest command below.
+
 From the repository root, using the existing Python environment:
 
 ```bash

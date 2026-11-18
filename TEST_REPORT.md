@@ -6,13 +6,16 @@
 
 The following tables use all five fields from Appendix A of
 [Assignment 5](<assignment_documents/05 - Testing and Debugging Report.pdf>).
-They describe every distinct test referenced in [BUG_REPORT.md](BUG_REPORT.md):
-**22 test descriptions covering 17 findings**. Parameter variations are listed
-within their test description rather than presented as unrelated tests.
+The first **22 test descriptions cover all 17 findings** referenced in
+[BUG_REPORT.md](BUG_REPORT.md). Two final sections add **six simple browser tests
+and six simple backend tests**, bringing this document to **34 test descriptions**. Parameter
+variations are listed within their description rather than presented as
+unrelated tests.
 
 The recorded runs contain 27 failing pytest parameter cases and three failing
-Cypress cases associated with these reports. The other passing tests in the
-larger suites are outside this document's bug-linked scope. Recorded results
+Cypress cases associated with these reports. Twelve additional passing-workflow
+examples are described in the final two sections; other passing tests from the larger suites
+are outside this document's scope. Recorded results
 below are historical observations, not a claim that the tests were rerun when
 this document was created. No application defects were fixed.
 
@@ -266,3 +269,168 @@ verify each test; no names have been invented.
 | 15 | 20 |
 | 16 | 21 |
 | 17 | 22 |
+
+## Simple Passing UI/UX Tests
+
+These six straightforward examples are implemented together in
+[simple_tests.cy.js](tests/cypress/e2e/simple_tests.cy.js). Each test has Given,
+When, and Then comments and starts with a fresh disposable database. The teacher
+account is `teacher1@example.com`, with fixture password `password123`; the Math
+classroom contains the Seed Lesson, Seed Note, and enrolled Student One.
+
+Run just these examples with:
+
+```bash
+node tests/cypress/run.mjs --spec=tests/cypress/e2e/simple_tests.cy.js
+```
+
+**Verified result:** all six tests **passed** in headless Chrome 157, with zero
+failures or skipped tests. The run's results and video are saved locally under
+`tests/cypress/artifacts/2026-11-18T00-33-24.601Z/` (November 17 in the project's
+America/New_York timezone). These examples describe normal working behavior and
+do not add new bug reports.
+
+### Test 23 — Teacher Login
+
+| Field | Details |
+| --- | --- |
+| Test Name | Teacher login: valid credentials open the teacher dashboard |
+| Type (circle at least one) | System; UI/UX |
+| Description | 1. Open the login page.<br>2. Enter `teacher1@example.com` and `password123`.<br>3. Click Log In.<br>4. Check the dashboard and welcome message. Implementation: `Teacher login: valid credentials open the teacher dashboard` in the simple test file. |
+| Results that dictate success | The browser opens `/dashboard` and displays `Welcome, Teacher One!`. |
+| Test assigned to | Created by: Codex-assisted development. Responsible for running and verifying: **Unassigned — team member to be assigned.** |
+
+### Test 24 — Incorrect Password
+
+| Field | Details |
+| --- | --- |
+| Test Name | Incorrect password: an error appears and the email is kept |
+| Type (circle at least one) | System; Validation; UI/UX |
+| Description | 1. Open the login page.<br>2. Enter the teacher's valid email and an incorrect password.<br>3. Click Log In.<br>4. Check the error and the remaining form contents. Implementation: `Incorrect password: an error appears and the email is kept` in the simple test file. |
+| Results that dictate success | `Wrong email or password` is visible, the browser remains on `/login`, the teacher's email remains entered, and Log In is enabled for another attempt. |
+| Test assigned to | Created by: Codex-assisted development. Responsible for running and verifying: **Unassigned — team member to be assigned.** |
+
+### Test 25 — View a Lesson Plan
+
+| Field | Details |
+| --- | --- |
+| Test Name | View a lesson plan: the saved title and instructions appear |
+| Type (circle at least one) | System; UI/UX |
+| Description | 1. Authenticate as the teacher.<br>2. Open Math from the dashboard.<br>3. Select Lesson Plans.<br>4. Read the saved lesson. Authentication is supplied as test setup; classroom navigation and lesson display use the browser. Implementation: `View a lesson plan: the saved title and instructions appear` in the simple test file. |
+| Results that dictate success | The page visibly displays the title `Seed Lesson` and its instructions, `Read chapter one`. |
+| Test assigned to | Created by: Codex-assisted development. Responsible for running and verifying: **Unassigned — team member to be assigned.** |
+
+### Test 26 — Create a Classroom Note
+
+| Field | Details |
+| --- | --- |
+| Test Name | Create a classroom note: the saved note remains after reopening |
+| Type (circle at least one) | Integration; System; UI/UX |
+| Description | 1. Authenticate as the teacher and open Math.<br>2. Select Classroom Notes and click Add Note.<br>3. Enter title `Simple classroom note` and content `Please use the blue folder.`.<br>4. Save, leave the classroom, and reopen Classroom Notes from the dashboard.<br>5. Read the saved note. Implementation: `Create a classroom note: the saved note remains after reopening` in the simple test file. |
+| Results that dictate success | Saving closes the editor. The same title and content remain visible after leaving and reopening the classroom, confirming persistence beyond the editor's temporary state. |
+| Test assigned to | Created by: Codex-assisted development. Responsible for running and verifying: **Unassigned — team member to be assigned.** |
+
+### Test 27 — Move a Seated Student
+
+| Field | Details |
+| --- | --- |
+| Test Name | Move a seated student: the student appears only in the new seat |
+| Type (circle at least one) | Integration; System; UI/UX |
+| Description | 1. Authenticate as the teacher and open Math's Seating Charts.<br>2. Create a named chart with two rows and two columns.<br>3. Assign Student One to row 1, column 1.<br>4. Assign that same student to row 2, column 2.<br>5. Save and inspect both seats. Implementation: `Move a seated student: the student appears only in the new seat` in the simple test file. |
+| Results that dictate success | After saving, row 1, column 1 is empty; row 2, column 2 displays Student One; and exactly one displayed seat contains that student. |
+| Test assigned to | Created by: Codex-assisted development. Responsible for running and verifying: **Unassigned — team member to be assigned.** |
+
+### Test 28 — Cancel a New Note
+
+| Field | Details |
+| --- | --- |
+| Test Name | Cancel a new note: the unsaved note does not appear |
+| Type (circle at least one) | System; UI/UX |
+| Description | 1. Authenticate as the teacher and open Math's Classroom Notes.<br>2. Start a note titled `Cancelled simple note`, with content `This text must not be saved.`.<br>3. Click Cancel.<br>4. Leave, reopen the classroom, and select Classroom Notes.<br>5. Confirm existing notes load and the cancelled draft is absent. Implementation: `Cancel a new note: the unsaved note does not appear` in the simple test file. |
+| Results that dictate success | Cancel closes the editor. On reopening, Seed Note is visible, but neither the cancelled note's title nor its content appears. |
+| Test assigned to | Created by: Codex-assisted development. Responsible for running and verifying: **Unassigned — team member to be assigned.** |
+
+## Simple Passing Backend Tests — No Cypress
+
+These six readable Given/When/Then tests are implemented together in
+[test_simple_backend.py](tests/test_simple_backend.py). They send API requests
+through Flask's in-process test client and check responses, saved data, and
+session behavior. They do not use Cypress, JavaScript, a browser, or a separately
+running server. Each receives a fresh temporary SQLite database through the
+existing [fixtures](tests/conftest.py); demo data is not changed.
+
+Fixture accounts include Teacher One (`teacher1@example.com`) and Sub One
+(`sub1@example.com`), both with test password `password123`. Math is owned by
+Teacher One. Backend fixture classrooms start without notes, so the note test
+creates its own data rather than relying on the browser fixtures.
+
+Run only these backend examples with:
+
+```bash
+env/bin/python -m pytest tests/test_simple_backend.py -v
+```
+
+**Verified result:** all six tests **passed**, with no failures or skipped cases.
+Ruff lint and formatting checks also passed. Machine-readable results were saved
+to `/tmp/substitute-handoff-simple-backend.xml`. No new bugs were found, and no
+application code was changed.
+
+### Test 29 — Backend Teacher Login
+
+| Field | Details |
+| --- | --- |
+| Test Name | Backend login: valid credentials create the teacher's session |
+| Type (circle at least one) | Integration |
+| Description | 1. Start with an anonymous test client and the existing teacher account.<br>2. Send the valid email and password to the login API.<br>3. Request the current session.<br>4. Check the returned user's name and role. Implementation: `test_simple_teacher_login` in the simple backend test file. Recorded result: **Passed**. |
+| Results that dictate success | Login returns HTTP 200. The subsequent current-session request also returns HTTP 200 and identifies `Teacher One` with role `teacher`. |
+| Test assigned to | Created by: Codex-assisted development. Responsible for running and verifying: **Unassigned — team member to be assigned.** |
+
+### Test 30 — Backend Incorrect Password
+
+| Field | Details |
+| --- | --- |
+| Test Name | Backend login: an incorrect password does not create a session |
+| Type (circle at least one) | Integration; Validation |
+| Description | 1. Start with an anonymous client.<br>2. Submit the teacher's valid email with an incorrect password.<br>3. Check the error response and session cookie.<br>4. Attempt to retrieve the current session. Implementation: `test_simple_incorrect_password` in the simple backend test file. Recorded result: **Passed**. |
+| Results that dictate success | Login returns HTTP 403 with `Wrong email or password`. No session cookie is issued, and the current-session request is denied with HTTP 403. |
+| Test assigned to | Created by: Codex-assisted development. Responsible for running and verifying: **Unassigned — team member to be assigned.** |
+
+### Test 31 — Backend Class Creation
+
+| Field | Details |
+| --- | --- |
+| Test Name | Backend class creation: a teacher can save and retrieve a classroom |
+| Type (circle at least one) | Integration |
+| Description | 1. Authenticate as Teacher One.<br>2. Create `Simple Backend Class` with period 4 and room `104` through the classes API.<br>3. Take the UUID returned by creation.<br>4. Retrieve the new classroom in a separate API request. Implementation: `test_simple_create_class` in the simple backend test file. Recorded result: **Passed**. |
+| Results that dictate success | Creation returns HTTP 201. Retrieval returns HTTP 200 with the same name, period, and room, and `permissions.can_edit` is true for the creating teacher. |
+| Test assigned to | Created by: Codex-assisted development. Responsible for running and verifying: **Unassigned — team member to be assigned.** |
+
+### Test 32 — Backend Note Persistence
+
+| Field | Details |
+| --- | --- |
+| Test Name | Backend note saving: a later request returns the saved content |
+| Type (circle at least one) | Integration |
+| Description | 1. Authenticate as the owner of Math.<br>2. Create a note titled `Simple backend note` with content `Use the blue folder.`.<br>3. Request the classroom in a separate read.<br>4. Compare its notes with the creation response. Implementation: `test_simple_save_classroom_note` in the simple backend test file. Recorded result: **Passed**. |
+| Results that dictate success | Creation returns HTTP 201 and the classroom read returns HTTP 200. Exactly one note is present, with the submitted title and content and the same note ID returned at creation. |
+| Test assigned to | Created by: Codex-assisted development. Responsible for running and verifying: **Unassigned — team member to be assigned.** |
+
+### Test 33 — Backend Substitute Edit Denial
+
+| Field | Details |
+| --- | --- |
+| Test Name | Backend permissions: a substitute cannot rename the teacher's class |
+| Type (circle at least one) | Integration; Validation |
+| Description | 1. Authenticate as Sub One.<br>2. Directly request a change to the teacher-owned Math classroom's name.<br>3. Authenticate a separate client as Teacher One.<br>4. Read the classroom to check whether its original name was preserved. This example uses the substitute's initial fixture state, without a redeemed grant. Implementation: `test_simple_substitute_cannot_edit_class` in the simple backend test file. Recorded result: **Passed**. |
+| Results that dictate success | The substitute's edit returns HTTP 403. The teacher can still retrieve the classroom with HTTP 200, and its name remains `Math`. |
+| Test assigned to | Created by: Codex-assisted development. Responsible for running and verifying: **Unassigned — team member to be assigned.** |
+
+### Test 34 — Backend Logout
+
+| Field | Details |
+| --- | --- |
+| Test Name | Backend logout: the session is removed and further access is denied |
+| Type (circle at least one) | Integration |
+| Description | 1. Authenticate as Teacher One and record the current session ID.<br>2. Call the logout API.<br>3. Check that the cookie and matching database session are removed.<br>4. Attempt to retrieve the current session again. Implementation: `test_simple_logout` in the simple backend test file. Recorded result: **Passed**. |
+| Results that dictate success | Logout returns HTTP 204, the session cookie is absent, and the original session ID has no database record. A subsequent current-session request returns HTTP 403. |
+| Test assigned to | Created by: Codex-assisted development. Responsible for running and verifying: **Unassigned — team member to be assigned.** |

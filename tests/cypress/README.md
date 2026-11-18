@@ -7,9 +7,12 @@ Node dependencies:
 node tests/cypress/run.mjs
 ```
 
-The verified complete run has **26 cases: 23 passed and 3 failed**, with no skips.
-The failures reproduce existing bug 1 and new bugs 16–17. A nonzero exit status is
-expected while those application bugs remain unresolved.
+The previous complete run, before adding the simple examples, had **26 cases:
+23 passed and 3 failed**, with no skips. The failures reproduce existing bug 1
+and new bugs 16–17. The six new simple examples were run separately and **all six
+passed**. The current suite contains 32 cases; a complete 32-case run has not been
+performed. A nonzero exit status remains expected when running the known-failing
+cases while those application bugs are unresolved.
 
 The launcher uses `env/bin/python` by default and runs installed Chrome headlessly.
 To use another Python environment, set `HANDOFF_TEST_PYTHON` to its interpreter.
@@ -20,6 +23,12 @@ Run one spec when investigating a failure:
 
 ```bash
 node tests/cypress/run.mjs --spec=tests/cypress/e2e/recovery.cy.js
+```
+
+Run only the six simple, human-readable examples:
+
+```bash
+node tests/cypress/run.mjs --spec=tests/cypress/e2e/simple_tests.cy.js
 ```
 
 ## What the launcher does
@@ -57,6 +66,7 @@ nonproduction test data.
 | `handoff.cy.js` | Real teacher/substitute handoff, selected-class scope, read-only controls/API enforcement, invalid-code feedback, redemption retry, future windows, and post-redemption refresh failure |
 | `recovery.cy.js` | Note HTTP/network/validation failures, lesson retry, note-edit preservation, delete retry, cancellation, and edits entered while a save is pending |
 | `seating.cy.js` | Chart creation and persistence, student movement, clearing, occupied-grid resizing, capacity validation, failed creation/edit retries, cancellation, and deletion |
+| `simple_tests.cy.js` | Six Given/When/Then examples: teacher login, incorrect password, lesson viewing, note persistence, moving a student, and cancelling a note |
 
 The save tests check visible form state and fixture database contents. A passing
 failure-recovery test requires a real retry to persist exactly one intended item.

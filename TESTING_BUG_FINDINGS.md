@@ -4,7 +4,12 @@
 **Evidence date:** November 17, 2026  
 **Latest pytest run:** 215 cases; **188 passed, 27 failed**, no skipped cases.
 
-**Latest Cypress run:** 26 browser cases; **23 passed, 3 failed**, no skipped cases.
+**Latest complete Cypress run before simple examples:** 26 browser cases;
+**23 passed, 3 failed**, no skipped cases.
+
+**Simple-example follow-up:** six additional cases in `simple_tests.cy.js` all
+passed in a separate run. No new bugs were found; the full 32-case suite has not
+been rerun together.
 
 **Status:** All findings remain unresolved. No application fixes were made.
 

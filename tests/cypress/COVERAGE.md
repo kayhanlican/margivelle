@@ -13,6 +13,14 @@ workflow's status to passed.
 Failure entries remain failing tests; nothing is automatically fixed or skipped.
 The completed run is `2026-11-17T22-34-55.757Z` under `artifacts/`.
 
+**Simple-example follow-up:** all six cases in `simple_tests.cy.js` passed in a
+separate run, `2026-11-18T00-33-24.601Z` (November 17 local time). They recheck
+teacher login, incorrect-password feedback, lesson viewing, note persistence,
+student movement, and cancellation with straightforward Given/When/Then steps.
+The suite now contains 32 cases; the added six were verified separately rather
+than claiming a new complete 32-case run. Their Appendix A descriptions are Tests
+23–28 in [TEST_REPORT.md](../../TEST_REPORT.md).
+
 | ID | Workflow | Status | Evidence / limit |
 | --- | --- | --- | --- |
 | C01 | Login/logout and correction of wrong credentials | Passed | Actual browser form, server session, and denied access after logout |
