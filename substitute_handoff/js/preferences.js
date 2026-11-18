@@ -8,7 +8,7 @@
 
 const STORAGE_KEY = "sh-preferences";
 
-export const DEFAULT_PREFERENCES = {
+const DEFAULT_PREFERENCES = {
   theme: "system",
   text_size: "default",
   contrast: "standard",

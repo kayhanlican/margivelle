@@ -4,8 +4,6 @@ import reactHooks from "eslint-plugin-react-hooks";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import { importX } from "eslint-plugin-import-x";
 import cypress from "eslint-plugin-cypress";
-import tsPlugin from "@typescript-eslint/eslint-plugin";
-import tsParser from "@typescript-eslint/parser";
 import prettierPlugin from "eslint-config-prettier/flat";
 import globals from "globals";
 
@@ -65,7 +63,7 @@ export default [
       },
       "import-x/resolver": {
         node: {
-          extensions: [".js", ".jsx", ".ts", ".tsx"],
+          extensions: [".js", ".jsx"],
         },
       },
     },
@@ -107,60 +105,6 @@ export default [
       "no-var": "error",
       "no-console": 0,
       "cypress/no-pause": "error",
-    },
-  },
-
-  // TypeScript configuration
-  {
-    files: ["**/*.ts", "**/*.tsx"],
-    languageOptions: {
-      parser: tsParser,
-      ecmaVersion: "latest",
-      sourceType: "module",
-      parserOptions: {
-        ecmaFeatures: {
-          jsx: true,
-        },
-      },
-      globals: {
-        ...globals.browser,
-        ...globals.es2022,
-      },
-    },
-    plugins: {
-      "@typescript-eslint": tsPlugin,
-      react,
-      "react-hooks": reactHooks,
-      "jsx-a11y": jsxA11y,
-      "import-x": importX,
-    },
-    settings: {
-      react: {
-        version: "detect",
-      },
-      "import-x/resolver": {
-        node: {
-          extensions: [".js", ".jsx", ".ts", ".tsx"],
-        },
-      },
-    },
-    rules: {
-      ...js.configs.recommended.rules,
-      ...react.configs.recommended.rules,
-      ...reactHooks.configs.recommended.rules,
-      ...jsxA11y.configs.recommended.rules,
-      ...importX.flatConfigs.recommended.rules,
-      ...importX.flatConfigs.typescript.rules,
-      ...tsPlugin.configs.recommended.rules,
-
-      // Custom rules
-      "no-var": "error",
-      "no-console": 0,
-      "react-hooks/rules-of-hooks": "error",
-      "react-hooks/exhaustive-deps": "warn",
-      "react/prop-types": "off",
-      "react/react-in-jsx-scope": "off",
-      "react/jsx-uses-react": "off",
     },
   },
 

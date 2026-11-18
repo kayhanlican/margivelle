@@ -1,5 +1,5 @@
 // Access-code statuses, as computed by the server.
-export const STATUS_LABELS = {
+const STATUS_LABELS = {
   unused: "Not used yet",
   scheduled: "Scheduled",
   active: "Active",

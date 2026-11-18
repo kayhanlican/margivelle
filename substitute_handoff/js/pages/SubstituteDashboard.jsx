@@ -18,7 +18,7 @@ import { Status, classNames } from "./access/accessCodes.js";
 // Only windows that give access now or later: active first (ending soonest
 // first), then upcoming by start time.  Expired and revoked codes are never
 // shown here; the server enforces access either way.
-export function accessWindows(codes) {
+function accessWindows(codes) {
   const active = codes
     .filter((code) => code.status === "active")
     .sort((a, b) => a.ends_at.localeCompare(b.ends_at));

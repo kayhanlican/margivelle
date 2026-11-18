@@ -5,7 +5,7 @@ import Dialog from "./Dialog.jsx";
 // Field-driven form for every simple item: a class, a lesson plan, a note,
 // or a student.  Blank optional fields become null and numbers are
 // converted.  Consecutive fields marked half share one row.
-export const ITEM_FORMS = {
+const ITEM_FORMS = {
   classroom: {
     title: "class",
     description: "Students and substitutes see the name, period, and room.",
