@@ -6,8 +6,8 @@ import sqlite3
 from conftest import JORDAN, login
 from werkzeug.security import check_password_hash
 
-import substitute_handoff
-from substitute_handoff.api.common import db_time
+import margivelle
+from margivelle.api.common import db_time
 
 
 def signup(client, email="new.sub@example.com", password="longpassword"):
@@ -75,9 +75,7 @@ def test_signup_short_password_rejected(client):
 def test_signup_stores_werkzeug_hash(client):
     """The stored password is a Werkzeug hash, not the plain password."""
     signup(client, email="hash.check@example.com", password="longpassword")
-    with sqlite3.connect(
-        substitute_handoff.app.config["DATABASE_FILENAME"]
-    ) as connection:
+    with sqlite3.connect(margivelle.app.config["DATABASE_FILENAME"]) as connection:
         (password_hash,) = connection.execute(
             "SELECT password_hash FROM users WHERE email = ?",
             ("hash.check@example.com",),
@@ -99,7 +97,7 @@ def test_me_logged_out_is_401(client):
 def test_expired_session_is_rejected_and_deleted(client):
     """A session older than 24 hours is treated as logged out and removed."""
     login(client, JORDAN)
-    db_path = substitute_handoff.app.config["DATABASE_FILENAME"]
+    db_path = margivelle.app.config["DATABASE_FILENAME"]
     with sqlite3.connect(db_path) as connection:
         connection.execute(
             "UPDATE sessions SET created_at = ?",

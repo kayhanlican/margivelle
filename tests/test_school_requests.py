@@ -16,7 +16,7 @@ from conftest import (
     run_sql,
 )
 
-import substitute_handoff
+import margivelle
 
 ARBOR_CREEK = 1
 HURON_VALLEY = 2
@@ -103,7 +103,7 @@ def test_pending_teacher_cannot_generate_codes(client):
 def test_submit_request_notifies_every_school_admin(client):
     """Both Arbor Creek admins are emailed; Huron Valley's admin is not."""
     signup_teacher(client)
-    substitute_handoff.mail.SENT_EMAILS.clear()
+    margivelle.mail.SENT_EMAILS.clear()
     response = request_school(client)
     assert response.status_code == 201
     body = response.get_json()
@@ -111,9 +111,9 @@ def test_submit_request_notifies_every_school_admin(client):
     assert body["school"]["name"] == "Arbor Creek Middle School"
     assert "teacher" not in body
 
-    recipients = sorted(email["to"] for email in substitute_handoff.mail.SENT_EMAILS)
+    recipients = sorted(email["to"] for email in margivelle.mail.SENT_EMAILS)
     assert recipients == sorted([MORGAN, AVERY])
-    sent = substitute_handoff.mail.SENT_EMAILS[0]
+    sent = margivelle.mail.SENT_EMAILS[0]
     assert "New Teacher" in sent["body"]
     assert "new.teacher@example.com" in sent["body"]
     assert "Room 114, grade 7." in sent["body"]
@@ -133,18 +133,18 @@ def test_admin_can_opt_out_of_request_emails(client):
     """An admin who turned off request emails is not notified."""
     run_sql("UPDATE users SET notify_new_requests = 0 WHERE email = ?", (AVERY,))
     signup_teacher(client)
-    substitute_handoff.mail.SENT_EMAILS.clear()
+    margivelle.mail.SENT_EMAILS.clear()
     request_school(client)
-    assert [email["to"] for email in substitute_handoff.mail.SENT_EMAILS] == [MORGAN]
+    assert [email["to"] for email in margivelle.mail.SENT_EMAILS] == [MORGAN]
 
 
 def test_duplicate_pending_request_rejected(client):
     """A second request while one is pending is refused and not emailed."""
     signup_teacher(client)
     request_school(client)
-    substitute_handoff.mail.SENT_EMAILS.clear()
+    margivelle.mail.SENT_EMAILS.clear()
     assert request_school(client, HURON_VALLEY).status_code == 409
-    assert substitute_handoff.mail.SENT_EMAILS == []
+    assert margivelle.mail.SENT_EMAILS == []
 
 
 def test_email_failure_keeps_request(client, monkeypatch):
@@ -153,7 +153,7 @@ def test_email_failure_keeps_request(client, monkeypatch):
     def fail(*_args):
         raise smtplib.SMTPException("down")
 
-    monkeypatch.setattr(substitute_handoff.mail, "send_email", fail)
+    monkeypatch.setattr(margivelle.mail, "send_email", fail)
     signup_teacher(client)
     response = request_school(client)
     assert response.status_code == 201
@@ -221,11 +221,11 @@ def test_teacher_cannot_approve_own_request(client):
 def test_approve_grants_school_and_notifies_teacher(client):
     """Approval sets the teacher's school, unlocks classes, and emails them."""
     login(client, MORGAN)
-    substitute_handoff.mail.SENT_EMAILS.clear()
+    margivelle.mail.SENT_EMAILS.clear()
     response = client.post(f"/api/v1/school-requests/{pending_id()}/approve")
     assert response.status_code == 200
     assert response.get_json()["status"] == "approved"
-    assert [e["to"] for e in substitute_handoff.mail.SENT_EMAILS] == [CASEY]
+    assert [e["to"] for e in margivelle.mail.SENT_EMAILS] == [CASEY]
 
     login(client, CASEY)
     me = client.get("/api/v1/accounts/sessions/me").get_json()
@@ -278,9 +278,9 @@ def test_teacher_can_turn_off_decision_emails(client):
     """With request updates off, the teacher is not emailed."""
     run_sql("UPDATE users SET notify_request_updates = 0 WHERE email = ?", (CASEY,))
     login(client, MORGAN)
-    substitute_handoff.mail.SENT_EMAILS.clear()
+    margivelle.mail.SENT_EMAILS.clear()
     client.post(f"/api/v1/school-requests/{pending_id()}/approve")
-    assert substitute_handoff.mail.SENT_EMAILS == []
+    assert margivelle.mail.SENT_EMAILS == []
 
 
 def test_approval_email_failure_still_approves(client, monkeypatch):
@@ -289,7 +289,7 @@ def test_approval_email_failure_still_approves(client, monkeypatch):
     def fail(*_args):
         raise OSError("no route")
 
-    monkeypatch.setattr(substitute_handoff.mail, "send_email", fail)
+    monkeypatch.setattr(margivelle.mail, "send_email", fail)
     login(client, MORGAN)
     response = client.post(f"/api/v1/school-requests/{pending_id()}/approve")
     assert response.status_code == 200

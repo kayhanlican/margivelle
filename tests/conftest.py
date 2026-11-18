@@ -1,4 +1,4 @@
-"""Shared pytest fixtures for Substitute Handoff.
+"""Shared pytest fixtures for Margivelle.
 
 Every test gets a fresh database built from sql/schema.sql and sql/data.sql.
 Seed accounts all use the password "password123".
@@ -21,9 +21,9 @@ import sqlite3
 
 import pytest
 
-import substitute_handoff
-from substitute_handoff.api.access_codes import generate_code
-from substitute_handoff.api.common import db_time
+import margivelle
+from margivelle.api.access_codes import generate_code
+from margivelle.api.common import db_time
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 SEED_PASSWORD = "password123"
@@ -38,12 +38,12 @@ def client_fixture(tmp_path, monkeypatch):
     connection.executescript((REPO_ROOT / "sql" / "data.sql").read_text())
     connection.close()
 
-    app = substitute_handoff.app
+    app = margivelle.app
     monkeypatch.setitem(app.config, "DATABASE_FILENAME", db_path)
     monkeypatch.setitem(app.config, "TESTING", True)
     monkeypatch.setitem(app.config, "MAIL_SUPPRESS", True)
     monkeypatch.setitem(app.config, "UPLOAD_FOLDER", tmp_path / "uploads")
-    substitute_handoff.mail.SENT_EMAILS.clear()
+    margivelle.mail.SENT_EMAILS.clear()
 
     with app.test_client() as client:
         yield client
@@ -91,7 +91,7 @@ def add_student(client, class_uuid, fullname):
 
 def db_path():
     """Return the path of the test database."""
-    return substitute_handoff.app.config["DATABASE_FILENAME"]
+    return margivelle.app.config["DATABASE_FILENAME"]
 
 
 def run_sql(sql, parameters=()):

@@ -2,7 +2,7 @@
 
 <img src=".github/assets/logo.svg" width="64" height="64" alt="">
 
-# Substitute Handoff
+# Margivelle
 
 **A classroom logbook a teacher can hand to a substitute, safely, with a single code.**
 
@@ -13,14 +13,14 @@
 
 [Quick start](#quick-start) · [Take the tour](#take-the-tour) · [How it fits together](#how-it-fits-together) · [Development](#development)
 
-<img src=".github/assets/landing.png" alt="Substitute Handoff landing page" width="900">
+<img src=".github/assets/landing.png" alt="Margivelle landing page" width="900">
 
 </div>
 
 ## Why it exists
 
 When a teacher is out, the substitute walks into an unfamiliar room with a folder of
-notes, if they are lucky. Substitute Handoff keeps each class's lesson plans, routines,
+notes, if they are lucky. Margivelle keeps each class's lesson plans, routines,
 roster, and seating chart in one place, and lets the teacher share exactly what the
 substitute needs, for exactly as long as they need it.
 
@@ -52,17 +52,17 @@ tool** (preinstalled on macOS; `sudo apt install sqlite3` on Debian/Ubuntu). The
 scripts are Bash, so on Windows use WSL.
 
 ```bash
-git clone https://github.com/kayhanlican/substitute-handoff.git
-cd substitute-handoff
-./bin/substitute_handoff_install        # creates env/, installs Python and npm packages
-source env/bin/activate                 # do this in every new terminal
-./bin/substitute_handoff_db create      # builds var/substitute_handoff.sqlite3 with demo data
-./bin/substitute_handoff_run            # builds the frontend and serves http://localhost:8000
+git clone https://github.com/kayhanlican/substitute-handoff.git margivelle
+cd margivelle
+./bin/margivelle_install     # creates env/, installs Python and npm packages
+source env/bin/activate      # do this in every new terminal
+./bin/margivelle_db create   # builds var/margivelle.sqlite3 with demo data
+./bin/margivelle_run         # builds the frontend and serves http://localhost:8000
 ```
 
 Open **<http://localhost:8000>** and log in with an account below. The first install
 also downloads Cypress (the browser test runner), which can take a few minutes. Port
-8000 busy? Use `PORT=8010 ./bin/substitute_handoff_run`.
+8000 busy? Use `PORT=8010 ./bin/margivelle_run`.
 
 ## Take the tour
 
@@ -86,7 +86,7 @@ not sent in development; they appear in the terminal running the server.
 
 ```mermaid
 flowchart LR
-  B["Browser<br/>React single-page app"] -- "JSON /api/v1" --> F["Flask<br/>substitute_handoff/"]
+  B["Browser<br/>React single-page app"] -- "JSON /api/v1" --> F["Flask<br/>margivelle/"]
   W["webpack --watch"] -- "builds static/js/bundle.js" --> F
   F -- "sqlite3 module" --> D[("SQLite<br/>var/*.sqlite3")]
   F -- "smtplib, or the log in development" --> M["Email"]
@@ -96,7 +96,7 @@ flowchart LR
   `/api/v1`. Each write runs in one `with connection:` transaction, and the shared
   permission checks (who is logged in, who may see or edit a class) live in
   `api/auth.py`.
-- **React** (`substitute_handoff/js/`) is bundled by **webpack** into
+- **React** (`margivelle/js/`) is bundled by **webpack** into
   `static/js/bundle.js`, which is not committed. The run script rebuilds it on save and
   Flask reloads on Python changes, so during development you only refresh the browser.
 - **SQLite** is created from `sql/schema.sql` and `sql/data.sql`. There is no ORM and
@@ -105,7 +105,7 @@ flowchart LR
 ```text
 bin/                  install, run, db, and test scripts
 sql/                  schema, demo data, and migrations
-substitute_handoff/
+margivelle/
   api/                routes: accounts, classes, classroom, seating, access codes, school requests
   js/                 React pages, components, and preferences (theme, text size, motion)
   static/css/         tokens.css (light and dark themes), then components and page styles
@@ -119,25 +119,25 @@ tests/                pytest suites and Cypress end-to-end specs
 ### Checks
 
 ```bash
-pytest -v tests                    # 209 backend tests: API, permissions, schema, migration
-npx eslint substitute_handoff/js   # JavaScript lint; formatting: npx prettier --check substitute_handoff/js
-ruff check substitute_handoff tests
-./bin/substitute_handoff_test      # all of the above, plus the Cypress browser tests
+pytest -v tests            # 209 backend tests: API, permissions, schema, migration
+npx eslint margivelle/js   # JavaScript lint; formatting: npx prettier --check margivelle/js
+ruff check margivelle tests
+./bin/margivelle_test      # all of the above, plus the Cypress browser tests
 ```
 
 The full test script uses its own database, `var/cypress.sqlite3`, and starts its own
-server on port 8000, so stop `substitute_handoff_run` before running it.
+server on port 8000, so stop `margivelle_run` before running it.
 
 ### Database
 
 ```bash
-./bin/substitute_handoff_db reset     # start over with fresh demo data (discards your changes)
-./bin/substitute_handoff_db migrate   # upgrade an existing database in place, after a backup
+./bin/margivelle_db reset     # start over with fresh demo data (discards your changes)
+./bin/margivelle_db migrate   # upgrade an existing database in place, after a backup
 ```
 
 `migrate` copies the database to `var/backups/` and applies each `sql/migrations/*.sql`
 newer than its `PRAGMA user_version`. To work with a separate file, set
-`SUBSTITUTE_HANDOFF_DATABASE=var/other.sqlite3` for both the `db` and `run` scripts.
+`MARGIVELLE_DATABASE=var/other.sqlite3` for both the `db` and `run` scripts.
 
 ### Email
 
@@ -145,13 +145,13 @@ By default nothing is sent: each message is printed to the server log, marked
 `[email suppressed]`. To deliver real email over SMTP with STARTTLS:
 
 ```bash
-export SUBSTITUTE_HANDOFF_MAIL_SUPPRESS=0
-export SUBSTITUTE_HANDOFF_MAIL_SERVER=smtp.example.com
-export SUBSTITUTE_HANDOFF_MAIL_PORT=587
-export SUBSTITUTE_HANDOFF_MAIL_USERNAME=you@example.com
-export SUBSTITUTE_HANDOFF_MAIL_PASSWORD='an app password'
-export SUBSTITUTE_HANDOFF_MAIL_SENDER=you@example.com
-export SUBSTITUTE_HANDOFF_BASE_URL=http://localhost:8000   # used for links in emails
+export MARGIVELLE_MAIL_SUPPRESS=0
+export MARGIVELLE_MAIL_SERVER=smtp.example.com
+export MARGIVELLE_MAIL_PORT=587
+export MARGIVELLE_MAIL_USERNAME=you@example.com
+export MARGIVELLE_MAIL_PASSWORD='an app password'
+export MARGIVELLE_MAIL_SENDER=you@example.com
+export MARGIVELLE_BASE_URL=http://localhost:8000   # used for links in emails
 ```
 
 Never commit credentials.
@@ -161,9 +161,9 @@ Never commit credentials.
 | Symptom | Fix |
 |---|---|
 | `flask: command not found` | Activate the environment: `source env/bin/activate`. |
-| `can't find database` | Create it: `./bin/substitute_handoff_db create`. |
+| `can't find database` | Create it: `./bin/margivelle_db create`. |
 | Blank page right after starting | webpack is still building the bundle; wait a few seconds and refresh. |
-| `Port 8000 is in use by another program` | Pick another port: `PORT=8010 ./bin/substitute_handoff_run`. |
+| `Port 8000 is in use by another program` | Pick another port: `PORT=8010 ./bin/margivelle_run`. |
 | `sqlite3: command not found` | Install the SQLite command-line tool (see Quick start). |
 
 ## Security at a glance
@@ -178,7 +178,7 @@ the owner's consent. All student data in this repository is fictional.
 
 ## About
 
-Substitute Handoff is a capstone project for **EECS 497: Human-Centered Software
+Margivelle is a capstone project for **EECS 497: Human-Centered Software
 Design** at the University of Michigan, built by **Can Kayhanli**, **Gavin Lauer**,
 and **Rahil Bhatia**. It is a course project, not an official University of Michigan
 product.

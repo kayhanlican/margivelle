@@ -10,9 +10,7 @@ import re
 
 import pytest
 
-STATIC = (
-    pathlib.Path(__file__).resolve().parent.parent / "substitute_handoff" / "static"
-)
+STATIC = pathlib.Path(__file__).resolve().parent.parent / "margivelle" / "static"
 CSS_DIR = STATIC / "css"
 KEYFRAME_SELECTOR = re.compile(
     r"^(from|to|\d+(\.\d+)?%)(\s*,\s*(from|to|\d+(\.\d+)?%))*$"

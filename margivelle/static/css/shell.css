@@ -1,0 +1,322 @@
+/* App shell: top bar, navigation, user menu, page header, sections. */
+
+.app {
+    min-height: 100vh;
+}
+
+/* ------------------------------------------------------------- Top bar */
+
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    border-bottom: 1px solid var(--rule);
+    background: var(--topbar-bg);
+    backdrop-filter: saturate(140%) blur(8px);
+}
+
+.topbar-inner {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    max-width: var(--content-width);
+    height: var(--topbar-height);
+    margin: 0 auto;
+    padding: 0 var(--page-gutter);
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    margin-right: var(--space-4);
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: 1.3125rem; /* 21px */
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.brand:focus-visible {
+    outline: none;
+    border-radius: var(--radius-sm);
+    box-shadow: var(--focus-ring);
+}
+
+.brand:hover {
+    text-decoration: none;
+}
+
+.brand-mark {
+    display: block;
+    flex-shrink: 0;
+}
+
+.nav {
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-8);
+    padding-left: var(--space-8);
+    border-left: 1px solid var(--rule);
+    margin: var(--space-5) 0;
+    height: calc(100% - 2 * var(--space-5));
+}
+
+.nav-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    color: var(--ink-3);
+    font-size: var(--text-base);
+    font-weight: 550;
+    white-space: nowrap;
+    transition: color var(--duration-fast) var(--ease);
+}
+
+.nav-link:hover {
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.nav-link.active {
+    color: var(--ink);
+}
+
+.nav-link.active::after {
+    position: absolute;
+    right: 0;
+    bottom: calc(-1 * var(--space-5) - 1px);
+    left: 0;
+    height: 2px;
+    background: var(--accent);
+    content: "";
+}
+
+.topbar-end {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-left: auto;
+}
+
+/* User menu trigger: initials in a square tile + name */
+.user-button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 36px;
+    padding: 0 var(--space-2) 0 4px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    font-weight: 550;
+}
+
+.user-button:hover,
+.user-button[aria-expanded="true"] {
+    border-color: var(--rule);
+    background: var(--surface);
+}
+
+.user-button:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.avatar {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-sm);
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
+.avatar--lg {
+    width: 40px;
+    height: 40px;
+    font-size: var(--text-sm);
+}
+
+.user-card {
+    display: flex;
+    gap: var(--space-3);
+    padding: var(--space-3);
+}
+
+.user-card-name {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.user-card-meta {
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- Page */
+
+.page {
+    max-width: var(--content-width);
+    margin: 0 auto;
+    padding: var(--space-10) var(--page-gutter) var(--space-20);
+}
+
+.page--narrow {
+    max-width: 860px;
+}
+
+.breadcrumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: var(--space-5);
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    font-weight: 500;
+}
+
+.breadcrumb:hover {
+    color: var(--ink);
+}
+
+.page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-5) var(--space-8);
+    margin-bottom: var(--space-10);
+}
+
+.page-header-text {
+    display: grid;
+    gap: var(--space-2);
+    max-width: 680px;
+}
+
+.page-title {
+    font-size: var(--text-3xl);
+    font-weight: 400;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+}
+
+.page-description {
+    color: var(--ink-3);
+    font-size: var(--text-md);
+}
+
+.page-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-5);
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+}
+
+.page-meta span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* ------------------------------------------------------------- Section */
+
+.section {
+    margin-top: var(--space-12);
+}
+
+.section:first-child {
+    margin-top: 0;
+}
+
+.section-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-6);
+    margin-bottom: var(--space-5);
+}
+
+.section-title {
+    font-family: var(--font-serif);
+    font-size: var(--text-xl);
+    font-weight: 500;
+}
+
+.section-description {
+    margin-top: var(--space-1);
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+}
+
+.stack {
+    display: grid;
+    gap: var(--space-4);
+}
+
+/* Page-level loading and error states */
+.page-state {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-3);
+    max-width: 440px;
+    margin: var(--space-20) auto;
+    padding: 0 var(--page-gutter);
+    text-align: center;
+}
+
+.page-state h1 {
+    font-size: var(--text-2xl);
+}
+
+.page-state p {
+    color: var(--ink-3);
+}
+
+@media (max-width: 760px) {
+    .topbar-inner {
+        gap: var(--space-4);
+    }
+
+    .brand {
+        margin-right: 0;
+    }
+
+    .nav {
+        padding-left: var(--space-4);
+    }
+
+    .user-name {
+        display: none;
+    }
+
+    .nav {
+        gap: var(--space-4);
+    }
+
+    .page {
+        padding-top: var(--space-8);
+    }
+
+    .page-title {
+        font-size: var(--text-2xl);
+    }
+
+    .page-header {
+        margin-bottom: var(--space-8);
+    }
+}

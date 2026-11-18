@@ -5,14 +5,14 @@ import sqlite3
 import pytest
 from conftest import TAYLOR, query_one, run_sql, user_id_of
 
-import substitute_handoff
+import margivelle
 
 PASSWORD = "x"
 
 
 def test_seed_loads_with_foreign_keys(client):  # noqa: ARG001 (builds database)
     """Schema and seed data load and contain no broken foreign keys."""
-    connection = sqlite3.connect(substitute_handoff.app.config["DATABASE_FILENAME"])
+    connection = sqlite3.connect(margivelle.app.config["DATABASE_FILENAME"])
     assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
     connection.close()
     assert query_one("SELECT COUNT(*) FROM classes")[0] == 8
@@ -116,8 +116,8 @@ def test_deleting_substitute_deletes_redeemed_codes(client):  # noqa: ARG001
 
 def test_write_without_with_block_is_not_saved(client):  # noqa: ARG001
     """close_db() never commits; only ``with connection:`` saves writes."""
-    with substitute_handoff.app.app_context():
-        connection = substitute_handoff.model.get_db()
+    with margivelle.app.app_context():
+        connection = margivelle.model.get_db()
         connection.execute("INSERT INTO schools (name) VALUES ('Uncommitted School')")
     count = query_one("SELECT COUNT(*) FROM schools WHERE name = 'Uncommitted School'")[
         0

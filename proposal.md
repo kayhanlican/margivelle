@@ -1,4 +1,4 @@
-# Substitute Handoff — Architecture and Refactoring Proposal
+# Margivelle — Architecture and Refactoring Proposal
 
 Status: **Final. Design approved and revised after independent review.** Next step: implementation.
 **Section 0 records revisions made during implementation; where it conflicts
@@ -23,7 +23,7 @@ actual code.
 | R6 | **Frontend data flow: the server is the single source of truth.** After any mutation a page re-fetches the resource it shows (e.g. the class detail) instead of patching local state by hand. A small `useApiData(path)` hook in `api.js` returns `{data, error, reload}` and replaces the per-page loading/error/fetch boilerplate. | Every page currently re-implements loading/error state and hand-merges server responses into local state (a source of stale-UI bugs). One fetch path plus reload is simpler; the data sizes are tiny. |
 | R7 | **Frontend components by responsibility.** `pages/classroom/ClassroomPage.jsx` (data loading, tabs, editor/delete flow) delegates to `ContentSections.jsx` (lesson plans, notes, roster lists), `SeatingChartSection.jsx`, `SeatingChartEditor.jsx`, and `SeatGrid.jsx` (shared by view and editor). Teacher access codes: `SubstituteAccessPanel.jsx` (generate form) and `AccessCodeRow.jsx` (one code with Copy, Share, Revoke). Shared: `components/DashboardLayout.jsx`, `Modal.jsx`, `ItemEditor.jsx`, `ConfirmDialog.jsx`, `CopyButton.jsx`; helpers `api.js`, `dates.js`, `categories.js`. A class can also be deleted from its page (the API supported it; the UI had no button). | Replaces one 1,466-line page and one 1,017-line page with components that each own one job. |
 | R11 | **Access codes have their own page, `/access-codes`.** It has a Generate dialog and two views: **Current** (unused, scheduled, active) and **Past** (expired, revoked, kept as history). Revoking moves a code to Past right away. Share and Revoke use proper dialogs. The teacher dashboard shows only a compact summary (counts by status) and a link. | Listing every code on the dashboard did not scale and crowded the page. |
-| R12 | **School access requests, settings, and personalization.** Teachers may sign up (role `teacher`, no school) and request a school; that school's admins approve or reject (`school_access_requests`). Users gain profile photos, password-confirmed email/password changes, appearance and accessibility settings, notification and photo-privacy preferences. Schema version 1 is applied to existing databases by `bin/substitute_handoff_db migrate` (backup first). | Requested feature expansion; replaces the teacher-registration non-goal in Section 2.3. |
+| R12 | **School access requests, settings, and personalization.** Teachers may sign up (role `teacher`, no school) and request a school; that school's admins approve or reject (`school_access_requests`). Users gain profile photos, password-confirmed email/password changes, appearance and accessibility settings, notification and photo-privacy preferences. Schema version 1 is applied to existing databases by `bin/margivelle_db migrate` (backup first). | Requested feature expansion; replaces the teacher-registration non-goal in Section 2.3. |
 | R8 | **Datetimes in all responses** (`created_at`, `updated_at`, access windows) use the ISO `...Z` format of Section 8.1, including lesson plans and notes. | One time format; the client never guesses whether a string is UTC. |
 
 Tests in Section 10 follow these contracts (e.g. `test_accounts.py` no longer
@@ -57,7 +57,7 @@ the repository.
 
 ## 1. Context
 
-**Substitute Handoff** is a semester capstone for EECS 497 (Human-Centered
+**Margivelle** is a semester capstone for EECS 497 (Human-Centered
 Software Design and Development, University of Michigan) built by three
 undergraduates. It is a web application that lets a regular teacher keep a
 digital classroom logbook (lesson plans, classroom notes, roster, seating
@@ -82,7 +82,7 @@ Repository layout today (repository root = the directory containing this file):
 bin/                      shell scripts: install, run, db, test
 sql/schema.sql            current schema
 sql/data.sql              current seed data
-substitute_handoff/
+margivelle/
   __init__.py             creates the global Flask `app`
   config.py               DATABASE_FILENAME
   model.py                get_db(), close_db()
@@ -157,9 +157,9 @@ readable, consistent, and correct.
 
 **Python / Flask**
 
-- Keep the EECS 485 structure: one global `app` in `substitute_handoff/__init__.py`,
-  routes declared with `@substitute_handoff.app.route(...)`, database access via
-  `substitute_handoff.model.get_db()`. No app factory, no blueprints, no service
+- Keep the EECS 485 structure: one global `app` in `margivelle/__init__.py`,
+  routes declared with `@margivelle.app.route(...)`, database access via
+  `margivelle.model.get_db()`. No app factory, no blueprints, no service
   layer, no repository classes, no dependency injection.
 - Plain functions with descriptive names. No classes. No custom decorators
   (Flask's own `@app.route` and `@app.errorhandler` are fine). No
@@ -256,8 +256,8 @@ copy of the database.
 | D5 | Passwords use a single round of salted SHA-512; no minimum length (1-character password accepted). | `api/auth.py:84-96` |
 | D6 | Administrators can read every class in their school, including roster and notes. | `api/classroom.py:90-94` |
 | D7 | A teacher can enroll any student in the school into their own class (gaining read access) and rename a student record shared with other teachers' classes. | `api/classroom.py:560-584, 683-692` |
-| D8 | `bin/substitute_handoff_test` calls a nonexistent script (`./bin/substitute_handoffrun`) and does not run pytest; there is no `tests/` directory. `bin/substitute_handoff_run` suggests a nonexistent command. | `bin/` |
-| D9 | The editable install points at an old path; `chat485.egg-info` is a leftover. | `env/lib/python3.14/site-packages/__editable___substitute_handoff_1_0_0_finder.py` |
+| D8 | `bin/margivelle_test` calls a nonexistent script (`./bin/margivellerun`) and does not run pytest; there is no `tests/` directory. `bin/margivelle_run` suggests a nonexistent command. | `bin/` |
+| D9 | The editable install points at an old path; `chat485.egg-info` is a leftover. | `env/lib/python3.14/site-packages/__editable___margivelle_1_0_0_finder.py` |
 | D10 | Inconsistent unauthenticated status (403 in `auth.py`, 401 elsewhere) and two error JSON shapes (`{message, status_code}` vs `{message}`). | `api/auth.py`, `api/classes.py` |
 | D11 | Duplicated facts and logic: class ownership stored in both `classes.teacher_id` and `class_members`; the substitute access window copied from `access_codes` into `class_members`; the nine-condition access predicate pasted three times. | `api/classes.py:39-57, 136-163`; `api/classroom.py:97-116` |
 | D12 | `close_db` commits unconditionally at teardown, even after an exception. Four different transaction styles are used. | `model.py:37` |
@@ -356,7 +356,7 @@ windows), `class_enrollments` (replaced by `students.class_id`),
      roster: creating, renaming, or deleting a student affects only that class,
      and authorization reduces to "does this teacher own this class?".
    - *Tradeoff:* a real student in periods 1 and 3 appears as two separate
-     roster entries. That is acceptable for a substitute handoff tool, whose
+     roster entries. That is acceptable for a tool like Margivelle, whose
      unit of work is the class. If a future feature needs cross-class identity,
      re-introduce a school-level `students` table with an enrollment table then.
    - Seats reference `students`, so deleting a student deletes their seats by
@@ -780,10 +780,10 @@ and can revoke at any time.
 
 ### 7.1 Files
 
-Eleven Python modules under `substitute_handoff/` (plus `api/__init__.py`):
+Eleven Python modules under `margivelle/` (plus `api/__init__.py`):
 
 ```
-substitute_handoff/
+margivelle/
   __init__.py        create app, load config, import model, views, mail, api
   config.py          settings (Section 7.5)
   model.py           get_db(), close_db()
@@ -863,13 +863,13 @@ All validation errors abort with 400 and a message naming the field.
 
 Two handlers, both in `api/common.py`:
 
-1. `@substitute_handoff.app.errorhandler(werkzeug.exceptions.HTTPException)`:
+1. `@margivelle.app.errorhandler(werkzeug.exceptions.HTTPException)`:
    - If `flask.request.path` starts with `/api/`: return
      `flask.jsonify(message=error.description, status_code=error.code), error.code`.
    - Otherwise return `error` (Flask's default HTML response).
-2. `@substitute_handoff.app.errorhandler(Exception)` (Flask uses handler 1 for
+2. `@margivelle.app.errorhandler(Exception)` (Flask uses handler 1 for
    HTTP errors because it is more specific):
-   - Always log with `substitute_handoff.app.logger.exception(...)`.
+   - Always log with `margivelle.app.logger.exception(...)`.
    - If the path starts with `/api/`: return
      `flask.jsonify(message="Internal server error.", status_code=500), 500`.
    - Otherwise return `werkzeug.exceptions.InternalServerError()`.
@@ -924,27 +924,27 @@ showing a generic message.
 
 ```
 APPLICATION_ROOT = "/"
-SUBSTITUTE_HANDOFF_ROOT = <repo root>
-DATABASE_FILENAME = SUBSTITUTE_HANDOFF_ROOT / "var" / "substitute_handoff.sqlite3"
+MARGIVELLE_ROOT = <repo root>
+DATABASE_FILENAME = MARGIVELLE_ROOT / "var" / "margivelle.sqlite3"
 SESSION_LIFETIME_HOURS = 24
 SESSION_COOKIE_SECURE = False
 MAX_FAILED_CODE_ATTEMPTS = 5
 FAILED_CODE_LOCK_MINUTES = 15
-APP_BASE_URL   = os.environ.get("SUBSTITUTE_HANDOFF_BASE_URL", "http://localhost:8000")
-MAIL_SUPPRESS  = os.environ.get("SUBSTITUTE_HANDOFF_MAIL_SUPPRESS", "1") == "1"
-MAIL_SERVER    = os.environ.get("SUBSTITUTE_HANDOFF_MAIL_SERVER", "")
-MAIL_PORT      = int(os.environ.get("SUBSTITUTE_HANDOFF_MAIL_PORT", "587"))
-MAIL_USERNAME  = os.environ.get("SUBSTITUTE_HANDOFF_MAIL_USERNAME", "")
-MAIL_PASSWORD  = os.environ.get("SUBSTITUTE_HANDOFF_MAIL_PASSWORD", "")
-MAIL_SENDER    = os.environ.get("SUBSTITUTE_HANDOFF_MAIL_SENDER", "")
+APP_BASE_URL   = os.environ.get("MARGIVELLE_BASE_URL", "http://localhost:8000")
+MAIL_SUPPRESS  = os.environ.get("MARGIVELLE_MAIL_SUPPRESS", "1") == "1"
+MAIL_SERVER    = os.environ.get("MARGIVELLE_MAIL_SERVER", "")
+MAIL_PORT      = int(os.environ.get("MARGIVELLE_MAIL_PORT", "587"))
+MAIL_USERNAME  = os.environ.get("MARGIVELLE_MAIL_USERNAME", "")
+MAIL_PASSWORD  = os.environ.get("MARGIVELLE_MAIL_PASSWORD", "")
+MAIL_SENDER    = os.environ.get("MARGIVELLE_MAIL_SENDER", "")
 ```
 
-All code reads settings through `substitute_handoff.app.config[...]`
+All code reads settings through `margivelle.app.config[...]`
 (loaded by `app.config.from_object`), never by importing `config` directly,
 so tests can override them on `app.config`.
 
 Development and tests default to `MAIL_SUPPRESS = True`. Real delivery is
-enabled by exporting `SUBSTITUTE_HANDOFF_MAIL_SUPPRESS=0` and the SMTP
+enabled by exporting `MARGIVELLE_MAIL_SUPPRESS=0` and the SMTP
 variables (for example, a Gmail or university account with an app password,
 port 587, STARTTLS). Credentials are never committed; do not add
 `python-dotenv`.
@@ -959,7 +959,7 @@ port 587, STARTTLS). Credentials are never committed; do not add
   - Otherwise: `smtplib.SMTP(MAIL_SERVER, MAIL_PORT, timeout=10)`,
     `starttls()`, `login(MAIL_USERNAME, MAIL_PASSWORD)` if a username is set,
     `send_message(message)`. Let exceptions propagate to the caller.
-- The share route calls it as `substitute_handoff.mail.send_access_code_email(...)`
+- The share route calls it as `margivelle.mail.send_access_code_email(...)`
   (module attribute, so tests can monkeypatch it), catches
   `(smtplib.SMTPException, OSError)`, logs it, and aborts with 502.
 - Tests read and clear `mail.SENT_EMAILS`, and monkeypatch
@@ -1116,7 +1116,7 @@ object with exactly the four boolean keys and at least one True;
 Keep the current visual design. Restructure for reuse and size; no new packages.
 
 ```
-substitute_handoff/js/
+margivelle/js/
   main.jsx, app.jsx           routes (unchanged paths)
   api.js                      apiRequest(path, {method, body}) → parsed JSON;
                               throws Error(message) on failure (a generic message
@@ -1185,11 +1185,11 @@ against the current schema; Phase 3 adds the mail lines and
 
 - Fixture `client`: create a database file under pytest's `tmp_path`, run
   `sql/schema.sql` and `sql/data.sql` with `executescript`, set
-  `substitute_handoff.app.config["DATABASE_FILENAME"]` to it (use
+  `margivelle.app.config["DATABASE_FILENAME"]` to it (use
   `monkeypatch.setitem` so it is restored), `app.config["TESTING"] = True`,
   and yield `app.test_client()`. From Phase 3: also set
   `app.config["MAIL_SUPPRESS"] = True` and clear
-  `substitute_handoff.mail.SENT_EMAILS`.
+  `margivelle.mail.SENT_EMAILS`.
 - Helper `login(client, email)` posting `password123`.
 - Helper `insert_access_code(...)` (Phase 3) that inserts an `access_codes`
   row (and its classes) directly with chosen window, shares,
@@ -1213,7 +1213,7 @@ against the current schema; Phase 3 adds the mail lines and
 
 Setup (fixes D22):
 
-- In `cypress.config.js`, `seedDb` runs `bin/substitute_handoff_db reset`
+- In `cypress.config.js`, `seedDb` runs `bin/margivelle_db reset`
   (not `bin/chat485db`). Leave the rest of the file unchanged.
 - Add `tests/cypress/support/e2e.js`. It may be empty; if `@cypress/grep`
   requires registration in the support file, do it there following that
@@ -1237,11 +1237,11 @@ Email sending is covered by pytest, not Cypress.
 
 ### 10.3 Static checks
 
-`bin/substitute_handoff_test` runs, in order: `npx eslint`, `npx prettier --check`,
+`bin/margivelle_test` runs, in order: `npx eslint`, `npx prettier --check`,
 `ruff check`, `ruff format --check`, `pytest -v tests`,
-`./bin/substitute_handoff_db reset` (the run script refuses to start without a
+`./bin/margivelle_db reset` (the run script refuses to start without a
 database), `npx webpack` (so the bundle exists before the server starts), then
-Cypress via `start-server-and-test` with `./bin/substitute_handoff_run`. All must pass at the end of every phase that touches
+Cypress via `start-server-and-test` with `./bin/margivelle_run`. All must pass at the end of every phase that touches
 the relevant code. Fix ruff findings instead of adding ignores (magic numbers
 become constants in `api/common.py` or `config.py`).
 
@@ -1255,7 +1255,7 @@ General rules for every phase:
 - One commit per task with a clear message. Run the phase's verification
   before moving on.
 - Do not change behavior that this document does not list.
-- At the end of each phase the app must start (`bin/substitute_handoff_run`)
+- At the end of each phase the app must start (`bin/margivelle_run`)
   and the listed tests must pass.
 - If a task shows that this proposal is wrong or incomplete, stop and record
   the issue for the team rather than improvising a different design.
@@ -1264,11 +1264,11 @@ General rules for every phase:
 
 1. `git switch -c refactor/architecture`.
 2. Back up the current database:
-   `cp var/substitute_handoff.sqlite3 var/backup-before-refactor.sqlite3`
+   `cp var/margivelle.sqlite3 var/backup-before-refactor.sqlite3`
    (`var/` is gitignored; the backup is local only).
 3. Add `docs/` to `.gitignore` so the planning PDFs are never committed.
-4. Fix `bin/substitute_handoff_run`'s hint to `./bin/substitute_handoff_db create`;
-   rewrite `bin/substitute_handoff_test` to run the steps in Section 10.3 (D8).
+4. Fix `bin/margivelle_run`'s hint to `./bin/margivelle_db create`;
+   rewrite `bin/margivelle_test` to run the steps in Section 10.3 (D8).
    Cypress itself is fixed in Phase 5 (D22); until then it is expected to fail.
 5. Delete the stale `chat485.egg-info/` directory; run `pip install -e .`
    inside `env/` so the editable install points at this repository (D9).
@@ -1278,13 +1278,13 @@ General rules for every phase:
      `[project.optional-dependencies] dev = ["pytest", "ruff"]`. Remove
      `arrow`, `bs4`, `pdbp`, `pytest-mock`, `python-dotenv`, `requests`.
      Regenerate `requirements.txt` with Flask and its dependencies plus pytest
-     and ruff (pinned); update `bin/substitute_handoff_install` if needed.
+     and ruff (pinned); update `bin/margivelle_install` if needed.
 7. Create `tests/conftest.py` against the **current** schema with only the
    `client` fixture (database and `TESTING` parts) and the `login` helper. The
    mail settings, `SENT_EMAILS` clearing, and `insert_access_code` are added
    in Phase 3, when `mail.py` and the new schema exist (Section 10.1).
 
-Verification: `bin/substitute_handoff_install` succeeds in a fresh clone;
+Verification: `bin/margivelle_install` succeeds in a fresh clone;
 `npx webpack` builds the bundle; `pytest` runs; the app starts and login works;
 `git status` does not list `docs/`.
 
@@ -1331,7 +1331,7 @@ response by hand; the access query exists once.
 ### Phase 3 — Database redesign, access codes, sharing
 
 1. Replace `sql/schema.sql` with Section 5.3. Rewrite `sql/data.sql` per
-   Section 5.4. Run `bin/substitute_handoff_db reset`.
+   Section 5.4. Run `bin/margivelle_db reset`.
 2. Implement the permission functions in `api/auth.py` (Section 7.2) against
    the new schema. Remove every reference to `class_members`,
    `class_enrollments`, `substitute_assignments`, `assignment_classes`,
@@ -1356,7 +1356,7 @@ Verification: pytest green including the permission matrix. Manual flow: Jordan
 generates a code with lesson plans only → copies it → Taylor redeems → sees
 only lesson plans; Jordan shares another code to Taylor's email → the email
 appears in the Flask log → Alex cannot redeem it, Taylor can; Jordan revokes →
-Taylor loses access. With `SUBSTITUTE_HANDOFF_MAIL_SUPPRESS=0` and an
+Taylor loses access. With `MARGIVELLE_MAIL_SUPPRESS=0` and an
 unreachable `MAIL_SERVER`, Share returns the 502 message and nothing changes;
 after fixing the settings, pressing Send again delivers it.
 
@@ -1372,7 +1372,7 @@ matches Section 5.3 exactly; no old table or column remains.
 3. Remove the `/contact` link (D17).
 
 Verification: ESLint/Prettier clean; every page works manually;
-`grep -rn "fetch(" substitute_handoff/js` matches only `api.js`.
+`grep -rn "fetch(" margivelle/js` matches only `api.js`.
 
 Acceptance: one API helper, one date helper, one dashboard layout.
 
@@ -1387,7 +1387,7 @@ Acceptance: one API helper, one date helper, one dashboard layout.
 5. Fix the Cypress setup (`seedDb` path, support file; D22), add `data-cy`
    attributes, and write the two Cypress tests (Section 10.2).
 
-Verification: `bin/substitute_handoff_test` passes end to end.
+Verification: `bin/margivelle_test` passes end to end.
 
 Acceptance: all goals in Section 2.1 met; D1–D22 closed; every ✔ behavior in
 Section 4.1 still works.
@@ -1406,17 +1406,17 @@ app using only the README.
 ## 12. Database change safety and rollback
 
 - There is **no production data**. The database is always rebuilt from
-  `sql/schema.sql` + `sql/data.sql` with `bin/substitute_handoff_db reset`.
+  `sql/schema.sql` + `sql/data.sql` with `bin/margivelle_db reset`.
   Therefore no `ALTER TABLE` migrations and no migration tool are used.
-- Phase 0 backs up `var/substitute_handoff.sqlite3` before any change.
+- Phase 0 backs up `var/margivelle.sqlite3` before any change.
 - Schema and seed changes are committed together, in the same commit as the
   code that depends on them, so every commit is internally consistent.
 - `tests/test_database.py` loads the schema and seed data into a fresh
   database on every run, so a broken schema fails tests immediately.
 - **Rollback of a phase:** `git revert <commits>` (or `git reset --hard <last good commit>`
-  on the branch only), then `bin/substitute_handoff_db reset`. To recover the
+  on the branch only), then `bin/margivelle_db reset`. To recover the
   exact pre-refactor database: check out `main`, then
-  `cp var/backup-before-refactor.sqlite3 var/substitute_handoff.sqlite3`.
+  `cp var/backup-before-refactor.sqlite3 var/margivelle.sqlite3`.
 - `main` is untouched until the team reviews and merges the branch.
 - If the team later deploys for user testing with data that must survive,
   introduce numbered SQL migration files at that time; this is out of scope now.

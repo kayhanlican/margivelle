@@ -1,0 +1,23 @@
+#!/bin/bash
+set -Eeuo pipefail
+
+# Make sure database exists
+DB="${MARGIVELLE_DATABASE:-var/margivelle.sqlite3}"
+if [ ! -e "$DB" ]; then
+  echo "Error: can't find database $DB"
+  echo "Try: ./bin/margivelle_db create"
+  exit 1
+fi
+
+# Port to serve on (default 8000): PORT=8010 ./bin/margivelle_run
+PORT="${PORT:-8000}"
+
+set -x
+
+# Kill all background processes in this process group on exit
+trap "trap - SIGTERM && kill -- -$$" SIGINT SIGTERM EXIT
+
+# Compile in the background
+npx webpack --watch &
+
+flask --app margivelle --debug run --host 0.0.0.0 --port "$PORT"

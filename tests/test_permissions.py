@@ -20,7 +20,7 @@ from conftest import (
     login,
 )
 
-from substitute_handoff.api.common import db_time
+from margivelle.api.common import db_time
 
 HOUR = datetime.timedelta(hours=1)
 ALL_CATEGORIES = ("lesson_plans", "notes", "roster", "seating_chart")

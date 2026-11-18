@@ -6,9 +6,9 @@ const __dirname = path.dirname(__filename);
 
 export default {
   mode: "development",
-  entry: "./substitute_handoff/js/main.jsx",
+  entry: "./margivelle/js/main.jsx",
   output: {
-    path: path.join(__dirname, "/substitute_handoff/static/js/"),
+    path: path.join(__dirname, "/margivelle/static/js/"),
     filename: "bundle.js",
   },
   devtool: "source-map",

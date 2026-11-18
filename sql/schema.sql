@@ -1,6 +1,6 @@
 PRAGMA foreign_keys = ON;
 
--- Schema version for bin/substitute_handoff_db migrate (see sql/migrations).
+-- Schema version for bin/margivelle_db migrate (see sql/migrations).
 PRAGMA user_version = 1;
 
 -- A school. Teachers and administrators belong to exactly one school.

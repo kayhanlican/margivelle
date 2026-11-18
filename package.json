@@ -1,8 +1,8 @@
 {
-  "name": "substitute-handoff",
+  "name": "margivelle",
   "version": "1.0.0",
-  "description": "Substitute Handoff frontend",
-  "main": "substitute_handoff/js/main.jsx",
+  "description": "Margivelle frontend",
+  "main": "margivelle/js/main.jsx",
   "type": "module",
   "author": "Can Kayhanli",
   "license": "MIT",

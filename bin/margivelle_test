@@ -1,0 +1,24 @@
+#!/bin/bash
+# margivelle_test: run every static check and test suite.
+
+# Stop on errors and print commands
+set -Eeuo pipefail
+set -x
+
+# Frontend style
+npx eslint margivelle/js tests/cypress
+npx prettier --check margivelle/js tests/cypress
+
+# Backend style
+ruff check margivelle tests
+ruff format --check margivelle tests
+
+# Backend unit tests
+pytest -v tests
+
+# End-to-end tests use their own database (never the development one) and a
+# built bundle.  cypress.config.js resets the same file before every test.
+export MARGIVELLE_DATABASE=var/cypress.sqlite3
+./bin/margivelle_db reset
+npx webpack
+npx start-server-and-test --expect 200 './bin/margivelle_run' http://localhost:8000 'npx cypress run'

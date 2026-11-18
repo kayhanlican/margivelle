@@ -18,8 +18,8 @@ from conftest import (
     user_id_of,
 )
 
-import substitute_handoff
-from substitute_handoff.api.common import db_time
+import margivelle
+from margivelle.api.common import db_time
 
 HOUR = datetime.timedelta(hours=1)
 CODE_PATTERN = re.compile(
@@ -163,7 +163,7 @@ def test_share_sends_email_and_records_recipient(client, class_uuid):
     response = share(client, body["access_code_id"])
     assert response.status_code == 200
     assert response.get_json()["recipient_email"] == TAYLOR
-    sent = substitute_handoff.mail.SENT_EMAILS
+    sent = margivelle.mail.SENT_EMAILS
     assert len(sent) == 1
     assert sent[0]["to"] == TAYLOR
     assert body["code"] in sent[0]["body"]
@@ -188,7 +188,7 @@ def test_share_only_unused_codes(client, class_uuid, case):
     }[case]
     access_code_id = insert_access_code([class_uuid], **options)
     assert share(client, access_code_id).status_code == 409
-    assert substitute_handoff.mail.SENT_EMAILS == []
+    assert margivelle.mail.SENT_EMAILS == []
 
 
 def test_share_failure_changes_nothing(client, class_uuid, monkeypatch):
@@ -197,7 +197,7 @@ def test_share_failure_changes_nothing(client, class_uuid, monkeypatch):
     def fail(*_args):
         raise smtplib.SMTPException("down")
 
-    monkeypatch.setattr(substitute_handoff.mail, "send_access_code_email", fail)
+    monkeypatch.setattr(margivelle.mail, "send_access_code_email", fail)
     access_code_id = generate(client, [class_uuid]).get_json()["access_code_id"]
     response = share(client, access_code_id)
     assert response.status_code == 502
@@ -220,9 +220,7 @@ def test_code_redeemed_during_send(client, class_uuid, monkeypatch):
             (user_id_of(ALEX), db_time(), access_code_id),
         )
 
-    monkeypatch.setattr(
-        substitute_handoff.mail, "send_access_code_email", redeem_meanwhile
-    )
+    monkeypatch.setattr(margivelle.mail, "send_access_code_email", redeem_meanwhile)
     assert share(client, access_code_id).status_code == 409
     recipient = query_one(
         "SELECT recipient_email FROM access_codes WHERE access_code_id = ?",

@@ -17,8 +17,8 @@ from conftest import (
     run_sql,
 )
 
-import substitute_handoff
-from substitute_handoff.api.common import db_time
+import margivelle
+from margivelle.api.common import db_time
 
 PASSWORD = "password123"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
@@ -83,10 +83,10 @@ def test_change_email_requires_current_password(client):
 def test_change_email_notifies_both_addresses(client):
     """Both the old and the new address get a security notice."""
     login(client, TAYLOR)
-    substitute_handoff.mail.SENT_EMAILS.clear()
+    margivelle.mail.SENT_EMAILS.clear()
     assert change_email(client, "taylor.new@example.com").status_code == 200
     assert me(client)["email"] == "taylor.new@example.com"
-    recipients = {e["to"] for e in substitute_handoff.mail.SENT_EMAILS}
+    recipients = {e["to"] for e in margivelle.mail.SENT_EMAILS}
     assert recipients == {TAYLOR, "taylor.new@example.com"}
 
 
@@ -152,10 +152,10 @@ def test_code_shared_after_email_change_works(client):
 
 def test_change_password_signs_out_other_sessions(client):
     """The new password works, the old one doesn't, other sessions end."""
-    other = substitute_handoff.app.test_client()
+    other = margivelle.app.test_client()
     login(other, TAYLOR)
     login(client, TAYLOR)
-    substitute_handoff.mail.SENT_EMAILS.clear()
+    margivelle.mail.SENT_EMAILS.clear()
     response = client.post(
         "/api/v1/accounts/me/password",
         json={"current_password": PASSWORD, "new_password": "brand-new-pass"},
@@ -165,7 +165,7 @@ def test_change_password_signs_out_other_sessions(client):
     assert client.get("/api/v1/accounts/sessions/me").status_code == 200
     assert login(client, TAYLOR).status_code == 403
     assert login(client, TAYLOR, "brand-new-pass").status_code == 200
-    assert [e["to"] for e in substitute_handoff.mail.SENT_EMAILS] == [TAYLOR]
+    assert [e["to"] for e in margivelle.mail.SENT_EMAILS] == [TAYLOR]
 
 
 def test_change_password_validation(client):
@@ -180,7 +180,7 @@ def test_change_password_validation(client):
 
 def test_sessions_info_and_sign_out_others(client):
     """Users see their session and can end the others."""
-    other = substitute_handoff.app.test_client()
+    other = margivelle.app.test_client()
     login(other, JORDAN)
     login(client, JORDAN)
     info = client.get("/api/v1/accounts/me/sessions").get_json()
@@ -281,7 +281,7 @@ def test_upload_rejects_non_images(client, data, name):
 
 def test_upload_size_limit(client, monkeypatch):
     """Photos over the limit are refused."""
-    monkeypatch.setitem(substitute_handoff.app.config, "AVATAR_MAX_BYTES", 32)
+    monkeypatch.setitem(margivelle.app.config, "AVATAR_MAX_BYTES", 32)
     login(client, TAYLOR)
     assert upload(client, PNG).status_code == 413
 
@@ -291,7 +291,7 @@ def test_replace_and_remove_photo_deletes_files(client):
     login(client, TAYLOR)
     first = upload(client, PNG).get_json()["avatar_url"].rsplit("/", 1)[1]
     second = upload(client, JPEG).get_json()["avatar_url"].rsplit("/", 1)[1]
-    folder = pathlib.Path(substitute_handoff.app.config["UPLOAD_FOLDER"]) / "avatars"
+    folder = pathlib.Path(margivelle.app.config["UPLOAD_FOLDER"]) / "avatars"
     assert not (folder / first).exists()
     assert (folder / second).exists()
     response = client.delete("/api/v1/accounts/me/avatar")
@@ -407,7 +407,7 @@ def test_new_schema_matches_migrated_schema(tmp_path):
 def test_expired_session_does_not_reach_settings(client):
     """Expired sessions cannot change settings."""
     login(client, TAYLOR)
-    db = substitute_handoff.app.config["DATABASE_FILENAME"]
+    db = margivelle.app.config["DATABASE_FILENAME"]
     with sqlite3.connect(db) as connection:
         connection.execute(
             "UPDATE sessions SET created_at = ?",

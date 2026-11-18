@@ -1,6 +1,6 @@
 -- Migration 1: school access requests, account settings, and preferences.
 --
--- Applied by `bin/substitute_handoff_db migrate`, which backs up the database
+-- Applied by `bin/margivelle_db migrate`, which backs up the database
 -- first.  Keeps every existing row and id.
 --
 -- users is rebuilt (SQLite cannot change a CHECK constraint in place) so a
