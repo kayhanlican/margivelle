@@ -1,15 +1,15 @@
-// Regression tests for dialogs, styling, and the access-code page.
+// Regression tests for dialogs, styling, navigation, and access codes.
 const JORDAN = "jordan.lee@example.com";
+const TAYLOR = "taylor.brooks@example.com";
 const MATH_SUPPORT = "/classes/93f57d42-4b72-4529-8a02-6c9f7950dd9f";
 
 // A dialog must be a full-screen overlay attached to <body>, not page content.
 function shouldBeOverlay() {
-  cy.get(".classroom-modal-backdrop")
+  cy.get(".dialog-backdrop")
     .should("have.length", 1)
     .and("be.visible")
     .and(($backdrop) => {
-      const style = getComputedStyle($backdrop[0]);
-      expect(style.position).to.equal("fixed");
+      expect(getComputedStyle($backdrop[0]).position).to.equal("fixed");
       expect($backdrop.parent().is("body")).to.equal(true);
       expect($backdrop[0].getBoundingClientRect().top).to.equal(0);
     });
@@ -22,55 +22,63 @@ describe("Classroom dialogs", () => {
     cy.visit(MATH_SUPPORT);
   });
 
-  it("are hidden until opened and close with Cancel and Escape", () => {
+  it("are hidden until opened, trap focus, and close with Escape", () => {
     cy.get("[data-cy=dialog]").should("not.exist");
     cy.get("[data-cy=tab-note]").click();
     cy.get("[data-cy=dialog]").should("not.exist");
 
-    cy.get(".classroom-content").contains("button", "Edit").click();
+    cy.get("[data-cy=edit-item]").first().click();
     shouldBeOverlay();
-    cy.get("[data-cy=dialog]").should("contain", "Edit Classroom Note");
+    cy.get("[data-cy=dialog]").should("contain", "Edit classroom note");
+    cy.focused().should("have.attr", "name", "title");
+    cy.get("body").should("have.class", "has-dialog");
     cy.get("body").type("{esc}");
     cy.get("[data-cy=dialog]").should("not.exist");
+    cy.get("body").should("not.have.class", "has-dialog");
 
-    cy.get(".classroom-content").contains("button", "Delete").click();
+    cy.get("[data-cy=delete-item]").first().click();
     shouldBeOverlay();
-    cy.get("[role=alertdialog]").should("contain", "Delete classroom note?");
-    cy.contains("button", "Cancel").click();
+    cy.get("[role=alertdialog]").should(
+      "contain",
+      "Delete this classroom note?",
+    );
+    cy.focused().should("contain", "Cancel");
+    cy.contains("[role=alertdialog] button", "Cancel").click();
     cy.get("[data-cy=dialog]").should("not.exist");
 
-    // Nothing from the notes tab follows the user to another tab.
     cy.get("[data-cy=tab-student]").click();
     cy.get("[data-cy=dialog]").should("not.exist");
   });
 
-  it("styles buttons and form fields instead of browser defaults", () => {
+  it("styles buttons and fields from the design system", () => {
     cy.get("[data-cy=tab-lesson]").click();
-    cy.get(".classroom-content")
-      .contains("button", "Edit")
-      .should(($button) => {
-        const style = getComputedStyle($button[0]);
-        expect(style.borderTopLeftRadius).not.to.equal("0px");
-        expect(style.cursor).to.equal("pointer");
-      })
-      .click();
-    cy.get("[data-cy=dialog] input[name=title]").should(($input) => {
-      expect(getComputedStyle($input[0]).borderTopLeftRadius).to.equal("8px");
+    cy.get("[data-cy=add-item]").should(($button) => {
+      const style = getComputedStyle($button[0]);
+      expect(style.backgroundColor).to.equal("rgb(31, 90, 76)");
+      expect(style.cursor).to.equal("pointer");
     });
-    cy.get("[data-cy=item-editor-save]").should(($button) => {
-      expect(getComputedStyle($button[0]).color).to.equal("rgb(255, 255, 255)");
+    cy.get("[data-cy=add-item]").click();
+    cy.get("[data-cy=dialog] input[name=title]")
+      .should("have.attr", "placeholder")
+      .and("match", /^e\.g\./);
+    cy.get("[data-cy=dialog] input[name=title]").should(($input) => {
+      expect(getComputedStyle($input[0]).borderTopLeftRadius).to.equal("5px");
     });
   });
 
-  it("edits a seating chart in an overlay and saves it", () => {
+  it("moves a student to another seat in the seating editor", () => {
     cy.get("[data-cy=tab-chart]").click();
-    cy.get(".classroom-chart-title-row").contains("button", "Edit").click();
+    cy.get(".chart-bar [data-cy=edit-item]").click();
     shouldBeOverlay();
-    cy.get("button[aria-label^='Row 1, column 1']").click();
-    cy.get(".classroom-seat-picker select").select("");
-    cy.contains("button", "Save Changes").click();
+    cy.get("button[aria-label^='Row 1, seat 1']").click();
+    cy.contains(".picker-item", "Henry King").click();
+    cy.contains("button", "Save changes").click();
     cy.get("[data-cy=dialog]").should("not.exist");
-    cy.contains("5 students seated").should("exist");
+    cy.contains(".chart-size", "5 seated").should("exist");
+  });
+
+  it("keeps the Classes navigation item active inside a class", () => {
+    cy.contains(".nav-link", "Classes").should("have.class", "active");
   });
 });
 
@@ -93,14 +101,16 @@ describe("Access-code page", () => {
     cy.get("[data-cy=codes-past] [data-cy=code-row]").should("have.length", 2);
   });
 
-  it("moves a revoked code from Current to Past", () => {
+  it("generates in steps and moves a revoked code to Past", () => {
     cy.visit("/access-codes");
     cy.get("[data-cy=open-access-form]").click();
     shouldBeOverlay();
-    cy.get("[data-cy=generate-code]").click();
+    cy.get("[data-cy=next-step]").should("be.disabled");
+    cy.generateCode("Math Support", ["lesson_plans", "notes"]);
     cy.get("[data-cy=generated-code]")
       .invoke("text")
       .then((code) => {
+        cy.get("[data-cy=code-done]").click();
         cy.get(`[data-cy=codes-current] [data-code=${code}]`)
           .find("[data-cy=revoke-code]")
           .click();
@@ -123,6 +133,7 @@ describe("Access-code page", () => {
     cy.visit("/access-codes");
     cy.get("[data-code=CPYMX-SEED4] [data-cy=share-code]").click();
     shouldBeOverlay();
+    cy.focused().should("have.attr", "name", "email");
     cy.get("[data-cy=dialog] input[name=email]").type(
       "alex.rivera@example.com",
     );
@@ -132,5 +143,21 @@ describe("Access-code page", () => {
       "contain",
       "Emailed to alex.rivera@example.com",
     );
+  });
+});
+
+describe("Substitute access windows", () => {
+  beforeEach(() => {
+    cy.task("seedDb");
+    cy.login(TAYLOR);
+    cy.visit("/dashboard");
+  });
+
+  it("shows only active and upcoming windows", () => {
+    // Seed: Taylor has one active code, one expired, and one revoked.
+    cy.get("[data-cy=access-window]").should("have.length", 1);
+    cy.get("[data-cy=access-window]").first().should("contain", "Active");
+    cy.get("[data-cy=access-windows]").should("not.contain", "Revoked");
+    cy.get("[data-cy=access-windows]").should("not.contain", "Expired");
   });
 });

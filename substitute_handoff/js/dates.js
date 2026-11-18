@@ -41,3 +41,73 @@ export function toLocalInputValue(date) {
     `T${pad(date.getHours())}:${pad(date.getMinutes())}`
   );
 }
+
+const sameDay = (a, b) =>
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate();
+
+function dayPart(date) {
+  const options = { month: "short", day: "numeric" };
+  if (date.getFullYear() !== new Date().getFullYear()) {
+    options.year = "numeric";
+  }
+  return date.toLocaleDateString(undefined, options);
+}
+
+function timePart(date) {
+  return date.toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+// Compact access window: "Nov 18, 7:00 AM – 3:30 PM" on one day, otherwise
+// "Nov 18, 7:00 AM – Nov 20, 3:30 PM".
+export function formatWindow(startsAt, endsAt) {
+  const start = new Date(startsAt);
+  const end = new Date(endsAt);
+  const startText = `${dayPart(start)}, ${timePart(start)}`;
+  if (sameDay(start, end)) return `${startText} – ${timePart(end)}`;
+  return `${startText} – ${dayPart(end)}, ${timePart(end)}`;
+}
+
+// "Until 3:30 PM" today, otherwise "Until Nov 20, 3:30 PM".
+export function formatUntil(value) {
+  const date = new Date(value);
+  if (sameDay(date, new Date())) return `Until ${timePart(date)}`;
+  return `Until ${dayPart(date)}, ${timePart(date)}`;
+}
+
+// "Wednesday, November 18" for page eyebrows.
+export function formatToday() {
+  return new Date().toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+}
+
+export function greeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+// Local calendar date "YYYY-MM-DD" (for comparing with lesson dates).
+export function localDateKey(date = new Date()) {
+  const pad = (number) => String(number).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+// Parts of a lesson date for the ledger's date column.
+export function dateParts(value) {
+  const date = new Date(`${value}T00:00:00`);
+  return {
+    weekday: date.toLocaleDateString(undefined, { weekday: "short" }),
+    day: date.getDate(),
+    month: date.toLocaleDateString(undefined, { month: "short" }),
+    year: date.getFullYear(),
+  };
+}

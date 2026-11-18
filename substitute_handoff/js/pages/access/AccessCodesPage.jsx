@@ -1,50 +1,51 @@
 import { useState } from "react";
-import { Navigate } from "react-router-dom";
-import { History, KeyRound, Mail, Plus, X } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { History, KeyRound, Plus } from "lucide-react";
 
 import { apiRequest, useApiData } from "../../api.js";
-import { sharedLabels } from "../../categories.js";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
-import CopyButton from "../../components/CopyButton.jsx";
-import DashboardLayout, {
-  DashboardSection,
-} from "../../components/DashboardLayout.jsx";
-import { formatDateTime } from "../../dates.js";
-import { TEACHER_NAV } from "../teacherNav.js";
-import AccessCodeCard from "./AccessCodeCard.jsx";
+import Dialog from "../../components/Dialog.jsx";
+import { EmptyState, LoadingRows, Notice } from "../../components/Feedback.jsx";
+import PageHeader from "../../components/PageHeader.jsx";
+import SignedIn from "../../components/SignedIn.jsx";
+import AccessCodeRow from "./AccessCodeRow.jsx";
 import { isCurrent } from "./accessCodes.js";
 import GenerateCodeDialog from "./GenerateCodeDialog.jsx";
-import ShareCodeDialog from "./ShareCodeDialog.jsx";
+import ShareForm from "./ShareForm.jsx";
 
-// The teacher's access-code page: generate codes, and review current and
-// past codes.  Only teachers can open it.
+// The teacher's access-code page.  /access-codes?new=1 opens the generator.
 export default function AccessCodesPage() {
-  const { data: user, error } = useApiData("/api/v1/accounts/sessions/me");
-
-  if (error) return <p className="dashboard-error">{error}</p>;
-  if (!user) return <p>Loading...</p>;
-  if (user.role !== "teacher") return <Navigate to="/dashboard" replace />;
-  return <AccessCodes user={user} />;
+  return <SignedIn roles={["teacher"]}>{() => <AccessCodes />}</SignedIn>;
 }
 
-function AccessCodes({ user }) {
+function AccessCodes() {
   const classesApi = useApiData("/api/v1/classes");
   const codesApi = useApiData("/api/v1/access-codes");
+  const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useState("current");
   const [notice, setNotice] = useState("");
-  const [newCode, setNewCode] = useState(null);
-  // Open dialog: "generate", {share: code}, or {revoke: code}.
+  // Open dialog: {share: code} or {revoke: code}.  The generator is open
+  // while the URL has ?new=1, so the dashboard can link straight to it.
   const [dialog, setDialog] = useState(null);
+  const generating =
+    searchParams.get("new") === "1" && classesApi.data !== null;
 
   const codes = codesApi.data ?? [];
-  const currentCodes = codes.filter(isCurrent);
-  const pastCodes = codes.filter((code) => !isCurrent(code));
-  const shownCodes = view === "current" ? currentCodes : pastCodes;
+  const current = codes.filter(isCurrent);
+  const past = codes.filter((code) => !isCurrent(code));
+  const shown = view === "current" ? current : past;
 
-  function handleGenerated(code) {
-    setDialog(null);
-    setNewCode(code);
+  function openGenerator() {
     setNotice("");
+    setSearchParams({ new: "1" });
+  }
+
+  function closeGenerator() {
+    setSearchParams({});
+  }
+
+  function finishGenerating() {
+    closeGenerator();
     setView("current");
     codesApi.reload();
   }
@@ -61,170 +62,122 @@ function AccessCodes({ user }) {
       method: "POST",
     });
     setDialog(null);
-    if (newCode?.access_code_id === code.access_code_id) setNewCode(null);
     setNotice(`${code.code} was revoked and moved to Past.`);
     codesApi.reload();
   }
 
   const tabs = [
-    {
-      id: "current",
-      label: "Current",
-      icon: KeyRound,
-      count: currentCodes.length,
-    },
-    { id: "past", label: "Past", icon: History, count: pastCodes.length },
+    { id: "current", label: "Current", icon: KeyRound, count: current.length },
+    { id: "past", label: "Past", icon: History, count: past.length },
   ];
 
   return (
-    <DashboardLayout
-      user={user}
-      roleLabel="Teacher"
-      eyebrow="TEACHER WORKSPACE"
-      title="Substitute Access"
-      subtitle="Generate access codes and control what substitutes can see."
-      navItems={TEACHER_NAV}
-      activeHref="/access-codes"
-    >
-      {(classesApi.error || codesApi.error) && (
-        <p className="dashboard-error" role="alert">
-          {classesApi.error || codesApi.error}
-        </p>
-      )}
-
-      <DashboardSection
-        title="Access Codes"
-        description="Current codes can still give access. Past codes have expired or were revoked."
+    <>
+      <PageHeader
+        eyebrow="Substitute access"
+        title="Access codes"
+        description="A code gives one substitute the information you choose, for the classes you choose, during a window you set."
         actions={
           <button
             type="button"
-            className="dashboard-primary-button"
-            onClick={() => setDialog("generate")}
+            className="btn btn--primary"
+            onClick={openGenerator}
             disabled={classesApi.data === null}
             data-cy="open-access-form"
           >
-            <Plus size={18} />
-            Generate Access Code
+            <Plus size={16} /> New access code
           </button>
         }
-      >
-        {notice && (
-          <div className="access-notice" role="status">
-            <span>{notice}</span>
-            <button
-              type="button"
-              className="classroom-icon-button"
-              onClick={() => setNotice("")}
-              aria-label="Dismiss"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        )}
+      />
 
-        {newCode && (
-          <div className="access-new-code">
-            <div className="access-new-code-top">
-              <span className="access-new-code-label">New access code</span>
+      {(classesApi.error || codesApi.error) && (
+        <Notice tone="error">{classesApi.error || codesApi.error}</Notice>
+      )}
+      {notice && (
+        <div className="page-notice">
+          <Notice tone="success" onDismiss={() => setNotice("")}>
+            {notice}
+          </Notice>
+        </div>
+      )}
+
+      <div className="tabs" role="tablist" aria-label="Access codes">
+        {tabs.map(({ id, label, icon: Icon, count }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            className="tab"
+            aria-selected={view === id}
+            onClick={() => setView(id)}
+            data-cy={`codes-tab-${id}`}
+          >
+            <Icon size={15} /> {label}
+            <span className="tab-count">{count}</span>
+          </button>
+        ))}
+      </div>
+
+      {codesApi.data === null && <LoadingRows rows={4} />}
+      {codesApi.data !== null && shown.length === 0 && (
+        <EmptyState
+          icon={view === "current" ? KeyRound : History}
+          title={view === "current" ? "No current codes" : "No past codes"}
+          action={
+            view === "current" && (
               <button
                 type="button"
-                className="classroom-icon-button"
-                onClick={() => setNewCode(null)}
-                aria-label="Dismiss"
+                className="btn btn--primary"
+                onClick={openGenerator}
               >
-                <X size={16} />
+                <Plus size={16} /> New access code
               </button>
-            </div>
-            <strong className="access-new-code-value" data-cy="generated-code">
-              {newCode.code}
-            </strong>
-            <p>
-              {newCode.classes.map((classroom) => classroom.name).join(", ")} ·{" "}
-              {sharedLabels(newCode.shared)} ·{" "}
-              {formatDateTime(newCode.starts_at)} to{" "}
-              {formatDateTime(newCode.ends_at)}
-            </p>
-            <div className="access-card-actions">
-              <CopyButton text={newCode.code} />
-              <button
-                type="button"
-                className="dashboard-small-button"
-                onClick={() => setDialog({ share: newCode })}
-              >
-                <Mail size={15} /> Share by Email
-              </button>
-            </div>
-          </div>
-        )}
-
-        <nav className="classroom-tabs access-tabs" aria-label="Access codes">
-          {tabs.map(({ id, label, icon: Icon, count }) => (
-            <button
-              key={id}
-              type="button"
-              className={
-                view === id
-                  ? "classroom-tab classroom-tab-active"
-                  : "classroom-tab"
-              }
-              onClick={() => setView(id)}
-              aria-current={view === id ? "page" : undefined}
-              data-cy={`codes-tab-${id}`}
-            >
-              <Icon size={18} /> {label}
-              <span className="access-tab-count">{count}</span>
-            </button>
-          ))}
-        </nav>
-
-        {codesApi.data === null && <p>Loading access codes...</p>}
-        {codesApi.data !== null && shownCodes.length === 0 && (
-          <div className="access-empty">
-            <h3>
-              {view === "current" ? "No current access codes" : "No past codes"}
-            </h3>
-            <p>
-              {view === "current"
-                ? "Generate a code to give a substitute access to your classes."
-                : "Expired and revoked codes appear here."}
-            </p>
-          </div>
-        )}
-        <div className="access-list" data-cy={`codes-${view}`}>
-          {shownCodes.map((code) => (
-            <AccessCodeCard
+            )
+          }
+        >
+          {view === "current"
+            ? "Create a code when a substitute will cover your classes."
+            : "Codes that expired or that you revoked are kept here."}
+        </EmptyState>
+      )}
+      {shown.length > 0 && (
+        <ul className="ledger code-list" data-cy={`codes-${view}`}>
+          {shown.map((code) => (
+            <AccessCodeRow
               key={code.access_code_id}
               code={code}
               onShare={(item) => setDialog({ share: item })}
               onRevoke={(item) => setDialog({ revoke: item })}
             />
           ))}
-        </div>
-      </DashboardSection>
+        </ul>
+      )}
 
-      {dialog === "generate" && (
+      {generating && (
         <GenerateCodeDialog
           classes={classesApi.data}
-          onClose={() => setDialog(null)}
-          onGenerated={handleGenerated}
+          onClose={closeGenerator}
+          onFinished={finishGenerating}
         />
       )}
       {dialog?.share && (
-        <ShareCodeDialog
-          code={dialog.share}
+        <Dialog
+          title={`Email ${dialog.share.code}`}
+          description="We'll send the code with instructions for redeeming it."
           onClose={() => setDialog(null)}
-          onShared={handleShared}
-        />
+        >
+          <ShareForm code={dialog.share} onShared={handleShared} focusFirst />
+        </Dialog>
       )}
       {dialog?.revoke && (
         <ConfirmDialog
-          title="Revoke access code?"
-          message={`${dialog.revoke.code} will stop working immediately. A substitute who used it loses access on their next page load. The code stays in your Past list.`}
-          confirmLabel="Revoke Code"
+          title="Revoke this code?"
+          message={`${dialog.revoke.code} stops working immediately. A substitute using it loses access on their next page load. It stays in your Past list.`}
+          confirmLabel="Revoke code"
           onCancel={() => setDialog(null)}
           onConfirm={revoke}
         />
       )}
-    </DashboardLayout>
+    </>
   );
 }

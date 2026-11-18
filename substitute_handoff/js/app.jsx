@@ -1,12 +1,33 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
+import { Compass } from "lucide-react";
 
-import LandingPage from "./pages/LandingPage";
-import LoginPage from "./pages/LoginPage";
-import RequestAccessPage from "./pages/RequestAccessPage";
-import SubstituteSignup from "./pages/SubstituteSignup";
-import DashboardRouter from "./pages/DashboardRouter";
+import { PageState } from "./components/Feedback.jsx";
+import PublicLayout from "./components/PublicLayout.jsx";
 import AccessCodesPage from "./pages/access/AccessCodesPage.jsx";
 import ClassroomPage from "./pages/classroom/ClassroomPage.jsx";
+import DashboardRouter from "./pages/DashboardRouter.jsx";
+import LandingPage from "./pages/LandingPage.jsx";
+import LoginPage from "./pages/LoginPage.jsx";
+import RequestAccessPage from "./pages/RequestAccessPage.jsx";
+import SubstituteSignup from "./pages/SubstituteSignup.jsx";
+
+function NotFound() {
+  return (
+    <PublicLayout>
+      <PageState
+        icon={Compass}
+        title="Page not found"
+        action={
+          <Link className="btn btn--secondary" to="/">
+            Go home
+          </Link>
+        }
+      >
+        The page you&apos;re looking for doesn&apos;t exist.
+      </PageState>
+    </PublicLayout>
+  );
+}
 
 export default function App() {
   return (
@@ -19,6 +40,7 @@ export default function App() {
         <Route path="/dashboard" element={<DashboardRouter />} />
         <Route path="/access-codes" element={<AccessCodesPage />} />
         <Route path="/classes/:classUuid" element={<ClassroomPage />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </BrowserRouter>
   );

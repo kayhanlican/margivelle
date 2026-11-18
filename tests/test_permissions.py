@@ -205,6 +205,7 @@ def test_admin_lists_only_own_school_without_rosters(client):
         "name",
         "period",
         "room",
+        "teacher_name",
         "school_name",
         "student_count",
     }

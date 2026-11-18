@@ -1,57 +1,64 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  Clock3,
-  KeyRound,
-  LayoutDashboard,
-  RefreshCw,
-  School,
-  UserRound,
-} from "lucide-react";
+import { Link } from "react-router-dom";
+import { CalendarClock, ChevronRight, KeyRound, School } from "lucide-react";
 
 import { apiRequest, useApiData } from "../api.js";
-import { sharedLabels } from "../categories.js";
-import DashboardLayout, {
-  DashboardSection,
-  StatCard,
-} from "../components/DashboardLayout.jsx";
-import { formatDateTime } from "../dates.js";
-import { STATUS_LABELS } from "./access/accessCodes.js";
+import { SHARE_CATEGORIES } from "../categories.js";
+import { EmptyState, LoadingRows, Notice } from "../components/Feedback.jsx";
+import PageHeader from "../components/PageHeader.jsx";
+import {
+  formatDateTime,
+  formatToday,
+  formatUntil,
+  formatWindow,
+  greeting,
+} from "../dates.js";
+import { Status, classNames } from "./access/accessCodes.js";
 
-const NAV_ITEMS = [
-  { href: "#overview", label: "Dashboard", icon: LayoutDashboard },
-  { href: "#classroom-access", label: "Redeem Access Code", icon: KeyRound },
-  { href: "#my-classrooms", label: "My Classrooms", icon: School },
-  { href: "#access-windows", label: "Access Windows", icon: Clock3 },
-];
+// Only windows that give access now or later: active first (ending soonest
+// first), then upcoming by start time.  Expired and revoked codes are never
+// shown here; the server enforces access either way.
+export function accessWindows(codes) {
+  const active = codes
+    .filter((code) => code.status === "active")
+    .sort((a, b) => a.ends_at.localeCompare(b.ends_at));
+  const upcoming = codes
+    .filter((code) => code.status === "scheduled")
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  return [...active, ...upcoming];
+}
 
-const WINDOW_TITLES = {
-  active: "Current Classroom Access",
-  scheduled: "Upcoming Classroom Access",
-  expired: "Past Classroom Access",
-  revoked: "Revoked Classroom Access",
-};
+function SharedTags({ shared }) {
+  return (
+    <span className="tag-list">
+      {SHARE_CATEGORIES.filter(({ key }) => shared[key]).map(
+        ({ key, label }) => (
+          <span className="tag" key={key}>
+            {label}
+          </span>
+        ),
+      )}
+    </span>
+  );
+}
+
+function periods(code) {
+  const list = code.classes
+    .map((classroom) => classroom.period)
+    .filter((period) => period != null);
+  if (list.length === 0) return "";
+  return ` · ${list.length === 1 ? "Period" : "Periods"} ${list.join(", ")}`;
+}
 
 export default function SubstituteDashboard({ user }) {
-  const navigate = useNavigate();
   const classesApi = useApiData("/api/v1/classes");
   const codesApi = useApiData("/api/v1/access-codes");
 
   const classes = classesApi.data ?? [];
-  const codes = codesApi.data ?? [];
-  const loading = classesApi.data === null;
-  const show = (value) => (loading ? "—" : value);
-  const activeCount = codes.filter((code) => code.status === "active").length;
-  const scheduledCount = codes.filter(
+  const windows = accessWindows(codesApi.data ?? []);
+  const upcomingCount = windows.filter(
     (code) => code.status === "scheduled",
   ).length;
-  const lessonPlanCount = classes.reduce(
-    (total, classroom) => total + (classroom.lesson_plan_count ?? 0),
-    0,
-  );
 
   function reload() {
     classesApi.reload();
@@ -59,125 +66,112 @@ export default function SubstituteDashboard({ user }) {
   }
 
   return (
-    <DashboardLayout
-      user={user}
-      roleLabel="Substitute Teacher"
-      eyebrow="SUBSTITUTE WORKSPACE"
-      subtitle="Everything you need for a successful day in the classroom."
-      navItems={NAV_ITEMS}
-    >
+    <>
+      <PageHeader
+        eyebrow={formatToday()}
+        title={`${greeting()}, ${user.fullname.split(" ")[0]}`}
+        description="Redeem the code a teacher gave you, then open the classrooms they shared."
+      />
+
       {(classesApi.error || codesApi.error) && (
-        <p className="dashboard-error" role="alert">
-          {classesApi.error || codesApi.error}
-        </p>
+        <Notice tone="error">{classesApi.error || codesApi.error}</Notice>
       )}
 
-      <section className="dashboard-stats">
-        <StatCard
-          icon={School}
-          label="My Classrooms"
-          value={show(classes.length)}
-          caption="Classrooms you can open now"
-        />
-        <StatCard
-          icon={BookOpen}
-          label="Lesson Plans"
-          value={show(lessonPlanCount)}
-          caption="Shared lesson plans"
-        />
-        <StatCard
-          icon={Clock3}
-          label="Active Access Windows"
-          value={show(activeCount)}
-          caption={`${scheduledCount} upcoming access window(s)`}
-        />
-      </section>
+      <RedeemForm onRedeemed={reload} />
 
-      <DashboardSection
-        id="classroom-access"
-        title="Classroom Access"
-        description="Use a teacher-provided access code to open their classroom."
-      >
-        <RedeemForm onRedeemed={reload} />
-      </DashboardSection>
-
-      <DashboardSection
-        id="my-classrooms"
-        title="My Classrooms"
-        description="Classrooms shared with you right now."
-        actions={
-          <button
-            type="button"
-            className="dashboard-small-button"
-            onClick={reload}
-          >
-            <RefreshCw size={16} />
-            Refresh
-          </button>
-        }
-      >
-        {loading && <p>Loading classrooms...</p>}
-        {!loading && classes.length === 0 && (
-          <div className="dashboard-empty-state">
-            <div className="dashboard-empty-icon">
-              <School size={29} />
-            </div>
-            <h3>No classrooms currently available</h3>
-            <p>
-              {scheduledCount > 0
-                ? "You have upcoming access. Classrooms appear here when the access window begins."
-                : "Enter a teacher-provided access code to receive classroom access."}
+      <section className="section" id="classrooms">
+        <div className="section-header">
+          <div>
+            <h2 className="section-title">Classrooms open to you</h2>
+            <p className="section-description">
+              You can see only what each teacher chose to share.
             </p>
           </div>
+        </div>
+        {classesApi.data === null && <LoadingRows />}
+        {classesApi.data !== null && classes.length === 0 && (
+          <EmptyState icon={School} title="No classrooms open right now">
+            {upcomingCount > 0
+              ? "Your upcoming access appears here when its window begins."
+              : "Redeem an access code above to open a teacher's classroom."}
+          </EmptyState>
         )}
         {classes.length > 0 && (
-          <div className="dashboard-class-grid">
+          <ul className="ledger register">
             {classes.map((classroom) => (
-              <button
-                type="button"
-                className="dashboard-class-card"
-                key={classroom.class_uuid}
-                onClick={() => navigate(`/classes/${classroom.class_uuid}`)}
-                data-cy="class-card"
-              >
-                <div className="dashboard-class-card-top">
-                  <School size={24} />
-                  <ArrowRight size={18} />
-                </div>
-                <h3>{classroom.name}</h3>
-                <p>
-                  {classroom.teacher_name} · {classroom.school_name}
-                </p>
-                <div className="dashboard-class-card-meta">
-                  <span>Period {classroom.period ?? "—"}</span>
-                  <span>{classroom.room || "No room"}</span>
-                  <span>Until {formatDateTime(classroom.access_ends_at)}</span>
-                </div>
-                <p className="sub-class-shared">
-                  Shared: {sharedLabels(classroom.shared)}
-                </p>
-              </button>
+              <li key={classroom.class_uuid}>
+                <Link
+                  className="ledger-link register-row register-row--substitute"
+                  to={`/classes/${classroom.class_uuid}`}
+                  data-cy="class-card"
+                >
+                  <span className="register-period">
+                    <span className="register-period-label">Period</span>
+                    {classroom.period ?? "—"}
+                  </span>
+                  <span className="register-main">
+                    <span className="register-name">{classroom.name}</span>
+                    <span className="register-sub">
+                      {classroom.teacher_name} · {classroom.room || "No room"}
+                    </span>
+                    <SharedTags shared={classroom.shared} />
+                  </span>
+                  <span className="register-until">
+                    {formatUntil(classroom.access_ends_at)}
+                  </span>
+                  <ChevronRight className="ledger-chevron" size={18} />
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-      </DashboardSection>
+      </section>
 
-      <DashboardSection
-        id="access-windows"
-        title="My Access Windows"
-        description="Codes you have redeemed and when they give access."
-      >
-        {codes.length === 0 ? (
-          <p>You have not redeemed any access codes yet.</p>
-        ) : (
-          <div className="sub-windows-list">
-            {codes.map((code) => (
-              <AccessWindow key={code.access_code_id} code={code} />
-            ))}
+      <section className="section" id="access-windows">
+        <div className="section-header">
+          <div>
+            <h2 className="section-title">Access windows</h2>
+            <p className="section-description">
+              Active access first, then upcoming access by start time.
+            </p>
           </div>
+        </div>
+        {codesApi.data === null && <LoadingRows rows={2} />}
+        {codesApi.data !== null && windows.length === 0 && (
+          <EmptyState icon={CalendarClock} title="No active or upcoming access">
+            When you redeem a code, its access window appears here until it
+            ends.
+          </EmptyState>
         )}
-      </DashboardSection>
-    </DashboardLayout>
+        {windows.length > 0 && (
+          <ul className="ledger" data-cy="access-windows">
+            {windows.map((code) => (
+              <li
+                key={code.access_code_id}
+                className="window-row"
+                data-cy="access-window"
+              >
+                <Status
+                  status={code.status}
+                  label={code.status === "scheduled" ? "Upcoming" : "Active"}
+                />
+                <div className="window-main">
+                  <span className="window-classes">{classNames(code)}</span>
+                  <span className="muted">
+                    {code.teacher_name}
+                    {periods(code)}
+                  </span>
+                </div>
+                <div className="window-when">
+                  {formatWindow(code.starts_at, code.ends_at)}
+                </div>
+                <SharedTags shared={code.shared} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
   );
 }
 
@@ -200,8 +194,8 @@ function RedeemForm({ onRedeemed }) {
       setCode("");
       setSuccess(
         redeemed.status === "active"
-          ? `Access granted to ${redeemed.classes.length} classroom(s).`
-          : `Code accepted. Access begins ${formatDateTime(redeemed.starts_at)}.`,
+          ? `You now have access to ${classNames(redeemed)}.`
+          : `Code accepted. Access to ${classNames(redeemed)} opens ${formatDateTime(redeemed.starts_at)}.`,
       );
       onRedeemed();
     } catch (err) {
@@ -212,23 +206,30 @@ function RedeemForm({ onRedeemed }) {
   }
 
   return (
-    <div className="sub-access-card">
-      <div className="sub-access-heading">
-        <div className="sub-access-icon">
-          <KeyRound size={24} />
-        </div>
+    <section className="redeem" aria-labelledby="redeem-title">
+      <div className="redeem-text">
+        <span className="redeem-mark" aria-hidden="true">
+          <KeyRound size={18} />
+        </span>
         <div>
-          <h3>Redeem Access Code</h3>
-          <p>Enter the code your teacher copied to you or emailed you.</p>
+          <h2 className="redeem-title" id="redeem-title">
+            Redeem an access code
+          </h2>
+          <p className="muted">
+            Ten characters, like K7QMX-3HTRP. Each code works once.
+          </p>
         </div>
       </div>
-
-      <form className="sub-access-form" onSubmit={handleSubmit}>
+      <form className="redeem-form" onSubmit={handleSubmit}>
+        <label className="visually-hidden" htmlFor="redeem-code">
+          Access code
+        </label>
         <input
-          type="text"
+          id="redeem-code"
+          className="input input--code"
           placeholder="XXXXX-XXXXX"
-          aria-label="Access code"
           autoComplete="off"
+          spellCheck="false"
           value={code}
           onChange={(event) => setCode(event.target.value)}
           disabled={busy}
@@ -237,75 +238,18 @@ function RedeemForm({ onRedeemed }) {
         />
         <button
           type="submit"
+          className="btn btn--primary btn--lg"
           disabled={busy || !code.trim()}
           data-cy="redeem-submit"
         >
-          {busy ? "Checking..." : "Redeem Code"}
-          <ArrowRight size={18} />
+          {busy ? "Checking…" : "Redeem"}
         </button>
       </form>
-
-      {error && (
-        <p className="dashboard-error" role="alert">
-          {error}
-        </p>
-      )}
-      {success && (
-        <div className="sub-success" role="status">
-          <CheckCircle2 size={19} />
-          <span>{success}</span>
+      {(error || success) && (
+        <div className="redeem-feedback">
+          <Notice tone={error ? "error" : "success"}>{error || success}</Notice>
         </div>
       )}
-
-      <p className="sub-access-note">
-        Each code can be used once. You can see a classroom only during the
-        access window the teacher chose.
-      </p>
-    </div>
-  );
-}
-
-function AccessWindow({ code }) {
-  return (
-    <div className="sub-window-card">
-      <div className="sub-window-heading">
-        <div>
-          <h3>{WINDOW_TITLES[code.status]}</h3>
-          <span>{code.classes.length} classroom(s)</span>
-        </div>
-        <span className={`sub-window-status sub-status-${code.status}`}>
-          {STATUS_LABELS[code.status]}
-        </span>
-      </div>
-
-      <div className="sub-window-teacher">
-        <UserRound size={18} aria-hidden="true" />
-        <div>
-          <span>Teacher</span>
-          <strong>{code.teacher_name}</strong>
-        </div>
-      </div>
-
-      <div className="sub-window-dates">
-        <div>
-          <span>Access Starts</span>
-          <strong>{formatDateTime(code.starts_at)}</strong>
-        </div>
-        <div>
-          <span>Access Ends</span>
-          <strong>{formatDateTime(code.ends_at)}</strong>
-        </div>
-      </div>
-
-      <div className="sub-window-classes">
-        {code.classes.map((classroom) => (
-          <span key={classroom.class_uuid}>
-            {classroom.name}
-            {classroom.period != null ? ` · Period ${classroom.period}` : ""}
-          </span>
-        ))}
-      </div>
-      <p className="sub-window-note">Shares: {sharedLabels(code.shared)}</p>
-    </div>
+    </section>
   );
 }

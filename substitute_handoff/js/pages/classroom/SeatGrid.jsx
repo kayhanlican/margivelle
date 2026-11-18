@@ -1,8 +1,6 @@
-import { Users } from "lucide-react";
-
-// Draws a rows x columns seating grid with the board at the front.
-// renderSeat(row, column) returns the element for one seat; it defaults to a
-// read-only seat that shows the seated student's name.
+// A rows x columns seating grid with the board at the front (bottom).
+// renderSeat(row, column) returns one seat; the default is a read-only seat
+// showing the student's name.
 export default function SeatGrid({ rowCount, columnCount, seats, renderSeat }) {
   const seatAt = new Map(
     seats.map((seat) => [`${seat.row}-${seat.column}`, seat]),
@@ -14,24 +12,15 @@ export default function SeatGrid({ rowCount, columnCount, seats, renderSeat }) {
       return (
         <div
           key={`${row}-${column}`}
-          className={
-            seat ? "classroom-seat" : "classroom-seat classroom-seat-empty"
-          }
-          title={`Row ${row}, Column ${column}`}
+          className={seat ? "seat" : "seat seat--empty"}
+          title={`Row ${row}, seat ${column}`}
         >
-          <span className="classroom-seat-position">
-            R{row} · C{column}
+          <span className="seat-position">
+            {row}·{column}
           </span>
-          {seat ? (
-            <>
-              <Users size={17} />
-              <span className="classroom-seat-student">
-                {seat.student_name}
-              </span>
-            </>
-          ) : (
-            <span>Empty</span>
-          )}
+          <span className="seat-name">
+            {seat ? seat.student_name : "Empty"}
+          </span>
         </div>
       );
     });
@@ -44,16 +33,16 @@ export default function SeatGrid({ rowCount, columnCount, seats, renderSeat }) {
   }
 
   return (
-    <>
+    <div className="room">
       <div
-        className="classroom-seating-grid"
+        className="room-grid"
         style={{
-          gridTemplateColumns: `repeat(${columnCount}, minmax(110px, 1fr))`,
+          gridTemplateColumns: `repeat(${columnCount}, minmax(96px, 150px))`,
         }}
       >
         {cells}
       </div>
-      <div className="classroom-board">FRONT OF CLASSROOM</div>
-    </>
+      <div className="room-front">Front of room</div>
+    </div>
   );
 }

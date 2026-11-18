@@ -36,3 +36,27 @@ Cypress.Commands.add("addLessonPlan", (title) => {
   cy.get("[data-cy=item-editor-save]").click();
   cy.contains("[data-cy=content-card]", title).should("exist");
 });
+
+// In the open "New access code" dialog: choose one class and exactly the
+// given categories, keep the default window, and generate the code.
+Cypress.Commands.add("generateCode", (className, categories) => {
+  cy.get("[data-cy=code-class-checkbox]").each(($box) => {
+    const wanted = $box.attr("data-class-name") === className;
+    if ($box.prop("checked") !== wanted) cy.wrap($box).click();
+  });
+  cy.get("[data-cy=next-step]").click();
+  for (const key of ["lesson_plans", "notes", "roster", "seating_chart"]) {
+    cy.get(`[data-cy=share-${key}]`).then(($box) => {
+      if (
+        !$box.prop("disabled") &&
+        $box.prop("checked") !== categories.includes(key)
+      ) {
+        cy.wrap($box).click();
+      }
+    });
+  }
+  cy.get("[data-cy=next-step]").click();
+  cy.get("[data-cy=next-step]").click();
+  cy.get("[data-cy=generate-code]").click();
+  cy.get("[data-cy=generated-code]").should("be.visible");
+});

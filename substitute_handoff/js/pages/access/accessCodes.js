@@ -13,3 +13,19 @@ const CURRENT_STATUSES = ["unused", "scheduled", "active"];
 export function isCurrent(code) {
   return CURRENT_STATUSES.includes(code.status);
 }
+
+export function Status({ status, label }) {
+  return (
+    <span className={`status status--${status}`}>
+      {label ?? STATUS_LABELS[status]}
+    </span>
+  );
+}
+
+// Names of the classes a code covers.
+export function classNames(code) {
+  return (
+    code.classes.map((classroom) => classroom.name).join(", ") ||
+    "No classes (deleted)"
+  );
+}

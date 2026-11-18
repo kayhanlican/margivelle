@@ -1,10 +1,10 @@
-import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { useId, useState } from "react";
+import { AlertTriangle } from "lucide-react";
 
-import { Overlay } from "./Modal.jsx";
+import { Overlay } from "./Dialog.jsx";
 
-// Asks before a destructive action.  onConfirm() returns a promise; its
-// error message is shown in the dialog.
+// Asks before a destructive action.  onConfirm() returns a promise; while it
+// runs the dialog cannot be closed, and its error message is shown inline.
 export default function ConfirmDialog({
   title,
   message,
@@ -12,6 +12,7 @@ export default function ConfirmDialog({
   onCancel,
   onConfirm,
 }) {
+  const titleId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -30,40 +31,45 @@ export default function ConfirmDialog({
     <Overlay
       onClose={onCancel}
       busy={busy}
-      className="classroom-confirm-modal"
       role="alertdialog"
-      label={title}
+      labelledBy={titleId}
+      className="dialog--narrow"
+      dismissOnBackdrop
     >
-      <div className="classroom-confirm-icon" aria-hidden="true">
-        <Trash2 size={23} />
+      <div className="confirm">
+        <div className="confirm-mark" aria-hidden="true">
+          <AlertTriangle size={20} />
+        </div>
+        <h2 className="dialog-title" id={titleId}>
+          {title}
+        </h2>
+        <p className="confirm-message">{message}</p>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
       </div>
-      <h2>{title}</h2>
-      <p>{message}</p>
-      {error && (
-        <p className="classroom-form-error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="classroom-confirm-actions">
+      <footer className="dialog-footer">
         <button
           type="button"
-          className="classroom-secondary-button"
+          className="btn btn--secondary"
           onClick={onCancel}
           disabled={busy}
+          data-autofocus
         >
           Cancel
         </button>
         <button
           type="button"
-          className="classroom-confirm-delete-button"
+          className="btn btn--danger"
           onClick={handleConfirm}
           disabled={busy}
           data-cy="confirm"
         >
-          <Trash2 size={16} />
-          {busy ? "Working..." : confirmLabel}
+          {busy ? "Working…" : confirmLabel}
         </button>
-      </div>
+      </footer>
     </Overlay>
   );
 }

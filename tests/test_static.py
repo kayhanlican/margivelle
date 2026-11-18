@@ -79,14 +79,14 @@ def rules_for(selector):
 @pytest.mark.parametrize(
     ("selector", "declaration"),
     [
-        (".classroom-modal-backdrop", "position: fixed"),
-        (".classroom-modal", "background"),
-        (".classroom-primary-button", "background"),
-        (".classroom-secondary-button", "border"),
-        (".classroom-danger-button", "color"),
-        (".classroom-confirm-delete-button", "background"),
-        (".classroom-editor-form input", "border"),
-        (".dashboard-small-button", "border"),
+        (".dialog-backdrop", "position: fixed"),
+        (".dialog", "background"),
+        (".btn--primary", "background"),
+        (".btn--secondary", "border-color"),
+        (".btn--danger", "background"),
+        (".input", "border"),
+        (".tab", "background"),
+        (".status", "color"),
     ],
 )
 def test_shared_component_styles_exist(selector, declaration):

@@ -1,9 +1,10 @@
 import { LayoutGrid } from "lucide-react";
 
-import { EmptyState, ItemActions, SectionHeading } from "./ContentSections.jsx";
+import { EmptyState } from "../../components/Feedback.jsx";
+import { AddButton, ItemActions, SectionHeader } from "./ContentSections.jsx";
 import SeatGrid from "./SeatGrid.jsx";
 
-// Read view of the class's seating charts with a chart picker.
+// Read view of the class's seating charts, with a chart picker.
 export default function SeatingChartSection({
   charts,
   selectedChartId,
@@ -19,61 +20,57 @@ export default function SeatingChartSection({
 
   return (
     <>
-      <SectionHeading
-        title="Seating Charts"
-        description="Classroom seating arrangements and student locations."
-        canEdit={canEdit}
-        addLabel="Create Seating Chart"
-        onAdd={onAdd}
+      <SectionHeader
+        title="Seating"
+        description="Where each student sits. The board is at the front."
+        action={canEdit && <AddButton label="New chart" onClick={onAdd} />}
       />
       {!chart ? (
-        <EmptyState
-          icon={LayoutGrid}
-          title="No seating charts available"
-          text="Seating charts will appear here when created."
-        />
+        <EmptyState icon={LayoutGrid} title="No seating charts yet">
+          {canEdit
+            ? "Create a chart and place students in their seats."
+            : "The teacher hasn't made a seating chart."}
+        </EmptyState>
       ) : (
-        <div className="classroom-seating-container">
-          <div className="classroom-chart-selector">
-            <label htmlFor="classroom-chart-select">Select Seating Chart</label>
-            <select
-              id="classroom-chart-select"
-              value={chart.seating_chart_id}
-              onChange={(event) => onSelect(Number(event.target.value))}
-            >
-              {charts.map((item) => (
-                <option
-                  key={item.seating_chart_id}
-                  value={item.seating_chart_id}
-                >
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="classroom-chart-title-row">
-            <h3 className="classroom-chart-title">{chart.name}</h3>
+        <>
+          <div className="chart-bar">
+            {charts.length > 1 ? (
+              <div className="chips" role="group" aria-label="Seating charts">
+                {charts.map((item) => (
+                  <button
+                    type="button"
+                    key={item.seating_chart_id}
+                    className="chip"
+                    aria-pressed={
+                      item.seating_chart_id === chart.seating_chart_id
+                    }
+                    onClick={() => onSelect(item.seating_chart_id)}
+                  >
+                    {item.name}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <h3 className="chart-name">{chart.name}</h3>
+            )}
+            <span className="muted chart-size">
+              {chart.row_count} × {chart.column_count} ·{" "}
+              {chart.assignments.length} seated
+            </span>
             {canEdit && (
               <ItemActions
+                name={chart.name}
                 onEdit={() => onEdit(chart)}
                 onDelete={() => onDelete(chart)}
               />
             )}
           </div>
-          <div className="classroom-seating-scroll">
-            <div className="classroom-chart-editor-heading">
-              <span>
-                {chart.row_count} rows × {chart.column_count} columns
-              </span>
-              <span>{chart.assignments.length} students seated</span>
-            </div>
-            <SeatGrid
-              rowCount={chart.row_count}
-              columnCount={chart.column_count}
-              seats={chart.assignments}
-            />
-          </div>
-        </div>
+          <SeatGrid
+            rowCount={chart.row_count}
+            columnCount={chart.column_count}
+            seats={chart.assignments}
+          />
+        </>
       )}
     </>
   );

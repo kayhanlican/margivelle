@@ -1,18 +1,15 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-  ArrowLeft,
   ArrowRight,
   BookOpen,
   ClipboardList,
-  Clock3,
-  GraduationCap,
+  DoorClosed,
+  Eye,
   LayoutGrid,
-  MapPin,
+  MoreHorizontal,
   Pencil,
-  RefreshCw,
   School,
-  ShieldCheck,
   Trash2,
   UserRound,
   Users,
@@ -20,7 +17,16 @@ import {
 
 import { apiRequest, useApiData } from "../../api.js";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
+import {
+  EmptyState,
+  LoadingRows,
+  PageState,
+} from "../../components/Feedback.jsx";
 import ItemEditor from "../../components/ItemEditor.jsx";
+import Menu from "../../components/Menu.jsx";
+import PageHeader from "../../components/PageHeader.jsx";
+import SignedIn from "../../components/SignedIn.jsx";
+import { formatDate, localDateKey } from "../../dates.js";
 import {
   LessonPlanList,
   NoteList,
@@ -64,63 +70,57 @@ const KINDS = {
 };
 
 const TABS = [
-  { id: "overview", label: "Overview", icon: School },
-  { id: "lesson", label: "Lesson Plans", icon: BookOpen },
-  { id: "note", label: "Classroom Notes", icon: ClipboardList },
-  { id: "student", label: "Students", title: "Student Roster", icon: Users },
-  { id: "chart", label: "Seating Charts", icon: LayoutGrid },
+  { id: "overview", label: "Overview" },
+  { id: "lesson", label: "Lesson plans" },
+  { id: "note", label: "Notes" },
+  { id: "student", label: "Roster" },
+  { id: "chart", label: "Seating" },
 ];
 
-const OVERVIEW_TEXT = {
-  lesson: "Review upcoming lessons, activities, and instructions.",
-  note: "Read classroom routines, expectations, and important information.",
-  student: "Find the students in this classroom.",
-  chart: "See where students sit and review classroom arrangements.",
-};
-
 export default function ClassroomPage() {
+  return <SignedIn>{(user) => <Classroom user={user} />}</SignedIn>;
+}
+
+function Classroom({ user }) {
   const navigate = useNavigate();
   const { classUuid } = useParams();
   const baseUrl = `/api/v1/classes/${classUuid}`;
   const { data, error, reload } = useApiData(baseUrl);
 
-  const [activeTab, setActiveTab] = useState("overview");
+  const [tab, setTab] = useState("overview");
   const [selectedChartId, setSelectedChartId] = useState(null);
-  // editing: {kind, item}; item is null when adding.  kind "classroom" edits
-  // the class itself.
+  // editing: {kind, item}; item is null when adding.  kind "classroom"
+  // edits the class itself.
   const [editing, setEditing] = useState(null);
   // deleting: {kind, item}; kind "classroom" deletes the class.
   const [deleting, setDeleting] = useState(null);
 
-  if (!data) {
+  const backLabel = user.role === "teacher" ? "Classes" : "Classrooms";
+
+  if (error && !data) {
     return (
-      <div className="classroom-page">
-        <div className="classroom-loading">
-          {error ? (
-            <School size={36} />
-          ) : (
-            <RefreshCw size={30} className="classroom-spin" />
-          )}
-          <h2>{error ? "Unable to open classroom" : "Loading classroom..."}</h2>
-          {error && <p>{error}</p>}
-          {error && (
-            <button
-              type="button"
-              className="classroom-primary-button"
-              onClick={() => navigate("/dashboard")}
-            >
-              <ArrowLeft size={18} /> Back to Dashboard
-            </button>
-          )}
-        </div>
-      </div>
+      <PageState
+        icon={DoorClosed}
+        title="This class isn't available"
+        action={
+          <Link className="btn btn--secondary" to="/dashboard">
+            Back to {backLabel.toLowerCase()}
+          </Link>
+        }
+      >
+        It may have been deleted, or your access may have ended.
+      </PageState>
     );
   }
+  if (!data) return <LoadingRows rows={5} />;
 
   const classroom = data.class;
   const canEdit = data.can_edit;
   const listOf = (kind) => data[KINDS[kind].listKey];
   const isShared = (kind) => listOf(kind) !== undefined;
+  const visibleTabs = TABS.filter(
+    ({ id }) => id === "overview" || isShared(id),
+  );
 
   function itemUrl(kind, item) {
     const { path, idKey } = KINDS[kind];
@@ -157,184 +157,132 @@ export default function ClassroomPage() {
     onDelete: (item) => setDeleting({ kind, item }),
   });
 
+  const eyebrow = [
+    classroom.period != null && `Period ${classroom.period}`,
+    classroom.room,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <div className="classroom-page">
-      <header className="classroom-header">
-        <div className="classroom-header-inner">
-          <button
-            type="button"
-            className="classroom-back"
-            onClick={() => navigate("/dashboard")}
-          >
-            <ArrowLeft size={19} /> Back to Dashboard
-          </button>
-          <div className="classroom-brand">
-            <GraduationCap size={25} /> <span>Substitute Handoff</span>
-          </div>
-        </div>
-      </header>
-
-      <main className="classroom-main">
-        <section className="classroom-hero">
-          <div className="classroom-hero-content">
-            <span className="classroom-eyebrow">CLASSROOM WORKSPACE</span>
-            <h1 data-cy="class-name">{classroom.name}</h1>
-            <div className="classroom-hero-meta">
-              <span>
-                <School size={17} /> {classroom.school_name}
+    <>
+      <PageHeader
+        back={{ to: "/dashboard", label: backLabel }}
+        eyebrow={eyebrow || "Class"}
+        title={<span data-cy="class-name">{classroom.name}</span>}
+        meta={
+          <>
+            <span>
+              <UserRound size={14} /> {classroom.teacher_name}
+            </span>
+            <span>
+              <School size={14} /> {classroom.school_name}
+            </span>
+            {!canEdit && (
+              <span className="tag tag--accent">
+                <Eye size={12} /> Read-only access
               </span>
-              <span>
-                <UserRound size={17} /> {classroom.teacher_name}
-              </span>
-              <span>
-                <Clock3 size={17} /> Period {classroom.period ?? "—"}
-              </span>
-              <span>
-                <MapPin size={17} /> {classroom.room || "Room not assigned"}
-              </span>
-            </div>
-          </div>
-          <div className="classroom-hero-actions">
-            <div className="classroom-permission-badge">
-              <ShieldCheck size={17} />
-              {canEdit ? "Teacher Access" : "Read-Only Access"}
-            </div>
-            {canEdit && (
-              <>
-                <button
-                  type="button"
-                  className="classroom-action-button"
-                  onClick={() =>
-                    setEditing({ kind: "classroom", item: classroom })
-                  }
-                >
-                  <Pencil size={17} /> Edit Class
-                </button>
-                <button
-                  type="button"
-                  className="classroom-danger-button"
-                  onClick={() =>
-                    setDeleting({ kind: "classroom", item: classroom })
-                  }
-                >
-                  <Trash2 size={17} /> Delete Class
-                </button>
-              </>
             )}
-            <button
-              type="button"
-              className="classroom-refresh-button"
-              onClick={reload}
-            >
-              <RefreshCw size={17} /> Refresh
-            </button>
-          </div>
-        </section>
-
-        <section className="classroom-stats">
-          {TABS.slice(1).map(({ id, label, icon: Icon }) => (
-            <div className="classroom-stat-card" key={id}>
-              <div className="classroom-stat-icon">
-                <Icon size={23} />
-              </div>
-              <span>{label}</span>
-              <strong>{isShared(id) ? listOf(id).length : "—"}</strong>
-            </div>
-          ))}
-        </section>
-
-        <nav className="classroom-tabs" aria-label="Classroom sections">
-          {TABS.filter((tab) => tab.id === "overview" || isShared(tab.id)).map(
-            ({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                type="button"
-                className={
-                  activeTab === id
-                    ? "classroom-tab classroom-tab-active"
-                    : "classroom-tab"
-                }
-                onClick={() => setActiveTab(id)}
-                aria-current={activeTab === id ? "page" : undefined}
-                data-cy={`tab-${id}`}
-              >
-                <Icon size={18} /> {label}
-              </button>
-            ),
-          )}
-        </nav>
-
-        <section className="classroom-content">
-          {activeTab === "overview" && (
+          </>
+        }
+        actions={
+          canEdit && (
             <>
-              <div className="classroom-section-heading">
-                <h2>Classroom Overview</h2>
-                <p>Everything you need to know about this classroom.</p>
-              </div>
-              <div className="classroom-overview-grid">
-                {TABS.slice(1).map(({ id, label, title, icon: Icon }) => (
+              <button
+                type="button"
+                className="btn btn--secondary"
+                onClick={() =>
+                  setEditing({ kind: "classroom", item: classroom })
+                }
+              >
+                <Pencil size={15} /> Edit details
+              </button>
+              <Menu
+                label="More class actions"
+                buttonClass="btn btn--secondary btn--icon"
+                buttonContent={<MoreHorizontal size={17} />}
+              >
+                {(close) => (
                   <button
-                    key={id}
                     type="button"
-                    className="classroom-overview-card"
-                    onClick={() => setActiveTab(id)}
-                    disabled={!isShared(id)}
+                    className="menu-item menu-item--danger"
+                    onClick={() => {
+                      close();
+                      setDeleting({ kind: "classroom", item: classroom });
+                    }}
                   >
-                    <Icon size={27} />
-                    <h3>{title ?? label}</h3>
-                    <p>{OVERVIEW_TEXT[id]}</p>
-                    <span>
-                      {isShared(id) ? (
-                        <>
-                          View {listOf(id).length} <ArrowRight size={17} />
-                        </>
-                      ) : (
-                        "Not shared by the teacher"
-                      )}
-                    </span>
+                    <Trash2 size={15} /> Delete class
                   </button>
-                ))}
-              </div>
+                )}
+              </Menu>
             </>
-          )}
+          )
+        }
+      />
 
-          {activeTab === "lesson" &&
-            (isShared("lesson") ? (
-              <LessonPlanList
-                plans={data.lesson_plans}
-                {...listProps("lesson")}
-              />
-            ) : (
-              <NotShared />
-            ))}
-          {activeTab === "note" &&
-            (isShared("note") ? (
-              <NoteList notes={data.notes} {...listProps("note")} />
-            ) : (
-              <NotShared />
-            ))}
-          {activeTab === "student" &&
-            (isShared("student") ? (
-              <StudentRoster
-                students={data.students}
-                {...listProps("student")}
-              />
-            ) : (
-              <NotShared />
-            ))}
-          {activeTab === "chart" &&
-            (isShared("chart") ? (
-              <SeatingChartSection
-                charts={data.seating_charts}
-                selectedChartId={selectedChartId}
-                onSelect={setSelectedChartId}
-                {...listProps("chart")}
-              />
-            ) : (
-              <NotShared />
-            ))}
-        </section>
-      </main>
+      <div className="tabs" role="tablist" aria-label="Class sections">
+        {visibleTabs.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`tab-${id}`}
+            aria-selected={tab === id}
+            aria-controls="class-panel"
+            className="tab"
+            onClick={() => setTab(id)}
+            data-cy={`tab-${id}`}
+          >
+            {label}
+            {id !== "overview" && (
+              <span className="tab-count">{listOf(id).length}</span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      <div
+        id="class-panel"
+        role="tabpanel"
+        aria-labelledby={`tab-${tab}`}
+        className="tab-panel"
+      >
+        {tab === "overview" && (
+          <Overview data={data} isShared={isShared} onOpen={setTab} />
+        )}
+        {tab === "lesson" &&
+          (isShared("lesson") ? (
+            <LessonPlanList
+              plans={data.lesson_plans}
+              {...listProps("lesson")}
+            />
+          ) : (
+            <NotShared />
+          ))}
+        {tab === "note" &&
+          (isShared("note") ? (
+            <NoteList notes={data.notes} {...listProps("note")} />
+          ) : (
+            <NotShared />
+          ))}
+        {tab === "student" &&
+          (isShared("student") ? (
+            <StudentRoster students={data.students} {...listProps("student")} />
+          ) : (
+            <NotShared />
+          ))}
+        {tab === "chart" &&
+          (isShared("chart") ? (
+            <SeatingChartSection
+              charts={data.seating_charts}
+              selectedChartId={selectedChartId}
+              onSelect={setSelectedChartId}
+              {...listProps("chart")}
+            />
+          ) : (
+            <NotShared />
+          ))}
+      </div>
 
       {editing?.kind === "chart" && (
         <SeatingChartEditor
@@ -356,18 +304,141 @@ export default function ClassroomPage() {
         <ConfirmDialog
           title={
             deleting.kind === "classroom"
-              ? "Delete this class?"
-              : `Delete ${KINDS[deleting.kind].label}?`
+              ? `Delete ${classroom.name}?`
+              : `Delete this ${KINDS[deleting.kind].label}?`
           }
           message={
             deleting.kind === "classroom"
-              ? `“${classroom.name}” and all of its lesson plans, notes, students, and seating charts will be deleted. This cannot be undone.`
-              : `Are you sure you want to delete “${KINDS[deleting.kind].nameOf(deleting.item)}”? This action cannot be undone.`
+              ? "Its lesson plans, notes, roster, and seating charts are deleted too, and access codes stop covering it. This can't be undone."
+              : `“${KINDS[deleting.kind].nameOf(deleting.item)}” will be deleted. This can't be undone.`
+          }
+          confirmLabel={
+            deleting.kind === "classroom" ? "Delete class" : "Delete"
           }
           onCancel={() => setDeleting(null)}
           onConfirm={confirmDelete}
         />
       )}
+    </>
+  );
+}
+
+// The lesson plan for today, or the next one, or the most recent one.
+function featuredPlan(plans) {
+  const today = localDateKey();
+  const todays = plans.find((plan) => plan.lesson_date === today);
+  if (todays) return { plan: todays, label: "Today" };
+  const next = plans.find((plan) => plan.lesson_date > today);
+  if (next) return { plan: next, label: "Next" };
+  if (plans.length > 0) {
+    return { plan: plans[plans.length - 1], label: "Most recent" };
+  }
+  return null;
+}
+
+const OVERVIEW_ROWS = [
+  { id: "lesson", label: "Lesson plans", icon: BookOpen },
+  { id: "note", label: "Classroom notes", icon: ClipboardList },
+  { id: "student", label: "Students", icon: Users },
+  { id: "chart", label: "Seating charts", icon: LayoutGrid },
+];
+
+// What a substitute needs first: the day's plan, key notes, and what else
+// is available.
+function Overview({ data, isShared, onOpen }) {
+  const featured = isShared("lesson") ? featuredPlan(data.lesson_plans) : null;
+  const notes = data.notes ?? [];
+
+  return (
+    <div className="overview">
+      <div className="overview-main">
+        <section className="overview-block" aria-label="Lesson plan">
+          <span className="eyebrow">Lesson plan</span>
+          {!isShared("lesson") && (
+            <p className="muted">Lesson plans weren&apos;t shared with you.</p>
+          )}
+          {isShared("lesson") && !featured && (
+            <EmptyState icon={BookOpen} title="No lesson plans yet" />
+          )}
+          {featured && (
+            <article className="feature" data-cy="featured-plan">
+              <div className="feature-meta">
+                <span
+                  className={
+                    featured.label === "Today" ? "tag tag--accent" : "tag"
+                  }
+                >
+                  {featured.label}
+                </span>
+                <span className="muted">
+                  {formatDate(featured.plan.lesson_date)}
+                </span>
+              </div>
+              <h2 className="feature-title">{featured.plan.title}</h2>
+              <p className="prose">{featured.plan.content}</p>
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => onOpen("lesson")}
+              >
+                All lesson plans <ArrowRight size={14} />
+              </button>
+            </article>
+          )}
+        </section>
+
+        {isShared("note") && notes.length > 0 && (
+          <section className="overview-block" aria-label="Notes">
+            <span className="eyebrow">From the teacher&apos;s notes</span>
+            <ul className="overview-notes">
+              {notes.slice(0, 3).map((note) => (
+                <li key={note.note_id}>
+                  <h3 className="entry-title">{note.title}</h3>
+                  <p className="prose clamp">{note.content}</p>
+                </li>
+              ))}
+            </ul>
+            {notes.length > 3 && (
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => onOpen("note")}
+              >
+                All {notes.length} notes <ArrowRight size={14} />
+              </button>
+            )}
+          </section>
+        )}
+      </div>
+
+      <aside className="overview-side" aria-label="In this class">
+        <span className="eyebrow">In this class</span>
+        <ul className="ledger overview-index">
+          {OVERVIEW_ROWS.map(({ id, label, icon: Icon }) => (
+            <li key={id}>
+              {isShared(id) ? (
+                <button
+                  type="button"
+                  className="ledger-link overview-index-row"
+                  onClick={() => onOpen(id)}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  <span>{label}</span>
+                  <span className="overview-index-count">
+                    {data[KINDS[id].listKey].length}
+                  </span>
+                </button>
+              ) : (
+                <span className="overview-index-row overview-index-row--off">
+                  <Icon size={16} aria-hidden="true" />
+                  <span>{label}</span>
+                  <span className="overview-index-count">Not shared</span>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </aside>
     </div>
   );
 }

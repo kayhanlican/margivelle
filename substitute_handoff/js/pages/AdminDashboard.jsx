@@ -1,214 +1,132 @@
-import {
-  ArrowRight,
-  Building2,
-  CalendarDays,
-  ClipboardList,
-  KeyRound,
-  LayoutDashboard,
-  Plus,
-  School,
-  Settings,
-  ShieldCheck,
-  UserRoundCheck,
-  Users,
-} from "lucide-react";
+import { useState } from "react";
+import { School, Search } from "lucide-react";
 
-import DashboardLayout, {
-  DashboardSection,
-  StatCard,
-} from "../components/DashboardLayout.jsx";
+import { useApiData } from "../api.js";
+import { EmptyState, LoadingRows, Notice } from "../components/Feedback.jsx";
+import PageHeader from "../components/PageHeader.jsx";
 
-// Administrators have account information and placeholder cards only.
-const NAV_ITEMS = [
-  { href: "#overview", label: "Dashboard", icon: LayoutDashboard },
-  { href: "#teachers", label: "Teachers", icon: Users },
-  { href: "#substitutes", label: "Substitutes", icon: UserRoundCheck },
-  { href: "#assignments", label: "Assignments", icon: CalendarDays },
-  { href: "#school", label: "School Management", icon: School },
-  { href: "#access-codes", label: "Access Codes", icon: KeyRound },
-  { href: "#account-settings", label: "Account Settings", icon: Settings },
-];
-
-function ManagementCard({ id, icon: Icon, title, children }) {
-  return (
-    <div className="admin-management-card" id={id}>
-      <div className="admin-management-icon">
-        <Icon size={25} />
-      </div>
-      <h3>{title}</h3>
-      {children}
-    </div>
-  );
-}
-
-function DisabledButton({ icon: Icon = Plus, children }) {
-  return (
-    <button type="button" className="dashboard-primary-button" disabled>
-      <Icon size={18} />
-      {children}
-    </button>
-  );
-}
-
-function ComingSoon() {
-  return (
-    <span className="admin-coming-soon">
-      Coming soon
-      <ArrowRight size={16} />
-    </span>
-  );
-}
-
+// Administrators see their school and a read-only class directory (no
+// rosters, lesson plans, notes, or access codes).
 export default function AdminDashboard({ user }) {
+  const classesApi = useApiData("/api/v1/classes");
+  const [query, setQuery] = useState("");
+
+  const classes = classesApi.data ?? [];
+  const loading = classesApi.data === null;
+  const search = query.trim().toLowerCase();
+  const shown = classes.filter((classroom) =>
+    [classroom.name, classroom.teacher_name, classroom.room ?? ""].some(
+      (text) => text.toLowerCase().includes(search),
+    ),
+  );
+  const teachers = new Set(classes.map((classroom) => classroom.teacher_name));
+  const students = classes.reduce(
+    (total, classroom) => total + classroom.student_count,
+    0,
+  );
+  const school = user.school;
+  const show = (value) => (loading ? "—" : value);
+
   return (
-    <DashboardLayout
-      user={user}
-      roleLabel="Administrator"
-      eyebrow="ADMINISTRATOR WORKSPACE"
-      subtitle="Manage your school, coordinate substitute assignments, and support your teachers."
-      navItems={NAV_ITEMS}
-    >
-      <section className="dashboard-stats">
-        <StatCard
-          icon={Users}
-          label="Total Teachers"
-          value="—"
-          caption="Registered teachers"
-        />
-        <StatCard
-          icon={UserRoundCheck}
-          label="Substitutes"
-          value="—"
-          caption="Available substitute staff"
-        />
-        <StatCard
-          icon={CalendarDays}
-          label="Assignments"
-          value="—"
-          caption="Scheduled assignments"
-        />
-        <StatCard
-          icon={School}
-          label="Total Classes"
-          value="—"
-          caption="Classes at your school"
-        />
+    <>
+      <PageHeader
+        eyebrow="School administration"
+        title={school.name}
+        meta={
+          <span>
+            {[
+              school.address,
+              school.city,
+              [school.state, school.zip_code].filter(Boolean).join(" "),
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </span>
+        }
+      />
+
+      {classesApi.error && <Notice tone="error">{classesApi.error}</Notice>}
+
+      <dl className="figures">
+        <div className="figure">
+          <dt>Classes</dt>
+          <dd>{show(classes.length)}</dd>
+        </div>
+        <div className="figure">
+          <dt>Teachers</dt>
+          <dd>{show(teachers.size)}</dd>
+        </div>
+        <div className="figure">
+          <dt>Students</dt>
+          <dd>{show(students)}</dd>
+        </div>
+      </dl>
+
+      <section className="section">
+        <div className="section-header">
+          <div>
+            <h2 className="section-title">Class directory</h2>
+            <p className="section-description">
+              Every class taught at your school. Class contents stay private to
+              each teacher.
+            </p>
+          </div>
+          <div className="input-with-icon directory-search">
+            <Search size={15} aria-hidden="true" />
+            <label className="visually-hidden" htmlFor="directory-search">
+              Search classes
+            </label>
+            <input
+              id="directory-search"
+              className="input"
+              type="search"
+              placeholder="Search by class, teacher, or room"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
+        </div>
+
+        {loading && <LoadingRows rows={4} />}
+        {!loading && classes.length === 0 && (
+          <EmptyState icon={School} title="No classes yet">
+            Classes appear here when teachers at your school create them.
+          </EmptyState>
+        )}
+        {!loading && classes.length > 0 && shown.length === 0 && (
+          <EmptyState icon={Search} title="No matching classes">
+            Try a different class name, teacher, or room.
+          </EmptyState>
+        )}
+        {shown.length > 0 && (
+          <div className="table-scroll">
+            <table className="table" data-cy="class-directory">
+              <thead>
+                <tr>
+                  <th scope="col">Class</th>
+                  <th scope="col">Teacher</th>
+                  <th scope="col">Period</th>
+                  <th scope="col">Room</th>
+                  <th scope="col" className="numeric">
+                    Students
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((classroom) => (
+                  <tr key={classroom.class_uuid}>
+                    <td className="table-primary">{classroom.name}</td>
+                    <td>{classroom.teacher_name}</td>
+                    <td>{classroom.period ?? "—"}</td>
+                    <td>{classroom.room || "—"}</td>
+                    <td className="numeric">{classroom.student_count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
-
-      <DashboardSection
-        title="Staff Management"
-        description="Manage the teachers and substitutes associated with your school."
-      >
-        <div className="admin-management-grid">
-          <ManagementCard id="teachers" icon={Users} title="Teachers">
-            <p>
-              View teacher accounts, manage school memberships, and oversee
-              classroom assignments.
-            </p>
-            <DisabledButton>Add Teacher</DisabledButton>
-          </ManagementCard>
-          <ManagementCard
-            id="substitutes"
-            icon={UserRoundCheck}
-            title="Substitutes"
-          >
-            <p>
-              View registered substitute teachers and coordinate their
-              assignments with your school&apos;s teaching staff.
-            </p>
-            <DisabledButton>Add Substitute</DisabledButton>
-          </ManagementCard>
-        </div>
-      </DashboardSection>
-
-      <DashboardSection
-        id="assignments"
-        title="Substitute Assignments"
-        description="Schedule substitutes and coordinate classroom coverage."
-        actions={<DisabledButton>Create Assignment</DisabledButton>}
-      >
-        <div className="dashboard-empty-state">
-          <div className="dashboard-empty-icon">
-            <CalendarDays size={30} />
-          </div>
-          <h3>Assignment Management</h3>
-          <p>
-            Scheduled substitute assignments will appear here in a future
-            release.
-          </p>
-        </div>
-      </DashboardSection>
-
-      <DashboardSection
-        id="school"
-        title="School Management"
-        description="Manage your school's information, classes, and administrative resources."
-      >
-        <div className="admin-management-grid">
-          <ManagementCard icon={Building2} title="School Information">
-            <p>View your school&apos;s name, address, and associated staff.</p>
-            <ComingSoon />
-          </ManagementCard>
-          <ManagementCard icon={ClipboardList} title="Class Directory">
-            <p>
-              View the classes offered at your school and the teachers
-              responsible for them.
-            </p>
-            <ComingSoon />
-          </ManagementCard>
-        </div>
-      </DashboardSection>
-
-      <DashboardSection
-        id="access-codes"
-        title="Access Code Management"
-        description="Oversee substitute access to classroom materials."
-      >
-        <div className="admin-access-card">
-          <div className="admin-access-content">
-            <div className="admin-management-icon">
-              <KeyRound size={26} />
-            </div>
-            <div>
-              <h3>Manage Classroom Access</h3>
-              <p>
-                Access codes allow assigned substitutes to view the classroom
-                information they need. Manage codes associated with substitute
-                assignments.
-              </p>
-              <DisabledButton icon={KeyRound}>
-                Manage Access Codes
-              </DisabledButton>
-            </div>
-          </div>
-          <div className="admin-access-footer">
-            <ShieldCheck size={18} />
-            <span>
-              Access should be restricted to authorized substitute assignments.
-            </span>
-          </div>
-        </div>
-      </DashboardSection>
-
-      <DashboardSection
-        id="account-settings"
-        title="Account Information"
-        description="Your administrator account details."
-      >
-        <div className="admin-account-card">
-          {[
-            ["Full Name", user.fullname],
-            ["Email Address", user.email],
-            ["School", user.school?.name],
-            ["Account Role", "Administrator"],
-          ].map(([label, value]) => (
-            <div className="admin-account-row" key={label}>
-              <span>{label}</span>
-              <strong>{value}</strong>
-            </div>
-          ))}
-        </div>
-      </DashboardSection>
-    </DashboardLayout>
+    </>
   );
 }

@@ -1,142 +1,152 @@
+import { useState } from "react";
 import {
   BookOpen,
-  CalendarDays,
   ClipboardList,
   Lock,
   Pencil,
   Plus,
+  Search,
   Trash2,
   Users,
 } from "lucide-react";
 
-import { formatDate } from "../../dates.js";
+import { EmptyState } from "../../components/Feedback.jsx";
+import { dateParts, localDateKey } from "../../dates.js";
 
 // The list views of a classroom's content.  canEdit shows the add, edit, and
-// delete buttons; the parent opens the editors (onAdd, onEdit, onDelete).
+// delete controls; the page opens the editors (onAdd, onEdit, onDelete).
 
-export function SectionHeading({
-  title,
-  description,
-  canEdit,
-  addLabel,
-  onAdd,
-}) {
+export function SectionHeader({ title, description, action }) {
   return (
-    <div className="classroom-section-heading classroom-heading-with-actions">
+    <div className="section-header">
       <div>
-        <h2>{title}</h2>
-        <p>{description}</p>
+        <h2 className="section-title">{title}</h2>
+        {description && <p className="section-description">{description}</p>}
       </div>
-      {canEdit && (
-        <button
-          type="button"
-          className="classroom-primary-button"
-          onClick={onAdd}
-          data-cy="add-item"
-        >
-          <Plus size={17} /> {addLabel}
-        </button>
-      )}
+      {action}
     </div>
   );
 }
 
-export function ItemActions({ onEdit, onDelete }) {
+export function AddButton({ label, onClick }) {
   return (
-    <div className="classroom-inline-actions">
+    <button
+      type="button"
+      className="btn btn--primary"
+      onClick={onClick}
+      data-cy="add-item"
+    >
+      <Plus size={16} /> {label}
+    </button>
+  );
+}
+
+export function ItemActions({ name, onEdit, onDelete }) {
+  return (
+    <div className="item-actions">
       <button
         type="button"
-        className="classroom-action-button"
+        className="btn btn--ghost btn--icon btn--sm"
         onClick={onEdit}
+        aria-label={`Edit ${name}`}
+        title="Edit"
+        data-cy="edit-item"
       >
-        <Pencil size={15} /> Edit
+        <Pencil size={15} />
       </button>
       <button
         type="button"
-        className="classroom-danger-button"
+        className="btn btn--ghost btn--icon btn--sm item-actions-delete"
         onClick={onDelete}
+        aria-label={`Delete ${name}`}
+        title="Delete"
+        data-cy="delete-item"
       >
-        <Trash2 size={15} /> Delete
+        <Trash2 size={15} />
       </button>
-    </div>
-  );
-}
-
-export function EmptyState({ icon: Icon, title, text }) {
-  return (
-    <div className="classroom-empty">
-      <Icon size={32} />
-      <h3>{title}</h3>
-      <p>{text}</p>
     </div>
   );
 }
 
 export function NotShared() {
   return (
-    <EmptyState
-      icon={Lock}
-      title="Not shared by the teacher"
-      text="The teacher did not share this information with your access code."
-    />
+    <EmptyState icon={Lock} title="Not shared with you">
+      The teacher didn&apos;t include this in your access code.
+    </EmptyState>
   );
 }
 
-function ContentCard({ icon: Icon, item, date, canEdit, onEdit, onDelete }) {
-  return (
-    <article className="classroom-content-card" data-cy="content-card">
-      <div className="classroom-card-top">
-        <div className="classroom-card-icon">
-          <Icon size={22} />
-        </div>
-        {date && (
-          <span className="classroom-date">
-            <CalendarDays size={16} /> {formatDate(date)}
-          </span>
-        )}
-      </div>
-      <h3>{item.title}</h3>
-      <p className="classroom-card-body">{item.content}</p>
-      {canEdit && (
-        <ItemActions
-          onEdit={() => onEdit(item)}
-          onDelete={() => onDelete(item)}
-        />
-      )}
-    </article>
-  );
-}
-
+// Lesson plans grouped by date, oldest first, with today marked.
 export function LessonPlanList({ plans, canEdit, onAdd, onEdit, onDelete }) {
+  const today = localDateKey();
+  const days = [];
+  for (const plan of plans) {
+    const last = days[days.length - 1];
+    if (last?.date === plan.lesson_date) last.plans.push(plan);
+    else days.push({ date: plan.lesson_date, plans: [plan] });
+  }
+
   return (
     <>
-      <SectionHeading
-        title="Lesson Plans"
-        description="Daily lessons, instructions, and classroom activities."
-        canEdit={canEdit}
-        addLabel="Add Lesson Plan"
-        onAdd={onAdd}
+      <SectionHeader
+        title="Lesson plans"
+        description="Daily lessons, activities, and instructions, by date."
+        action={
+          canEdit && <AddButton label="Add lesson plan" onClick={onAdd} />
+        }
       />
       {plans.length === 0 ? (
-        <EmptyState
-          icon={BookOpen}
-          title="No lesson plans yet"
-          text="Lesson plans will appear here when added by the teacher."
-        />
+        <EmptyState icon={BookOpen} title="No lesson plans yet">
+          {canEdit
+            ? "Add a plan for each day a substitute might cover."
+            : "The teacher hasn't added any lesson plans."}
+        </EmptyState>
       ) : (
-        <div className="classroom-content-list">
-          {plans.map((plan) => (
-            <ContentCard
-              key={plan.lesson_plan_id}
-              icon={BookOpen}
-              item={plan}
-              date={plan.lesson_date}
-              canEdit={canEdit}
-              onEdit={onEdit}
-              onDelete={onDelete}
-            />
-          ))}
-        </div>
+        <ol className="plan-days">
+          {days.map(({ date, plans: dayPlans }) => {
+            const parts = dateParts(date);
+            return (
+              <li
+                className={
+                  date === today ? "plan-day plan-day--today" : "plan-day"
+                }
+                key={date}
+              >
+                <div className="plan-date">
+                  <span className="plan-date-weekday">{parts.weekday}</span>
+                  <span className="plan-date-day">{parts.day}</span>
+                  <span className="plan-date-month">
+                    {parts.month} {parts.year}
+                  </span>
+                  {date === today && (
+                    <span className="tag tag--accent">Today</span>
+                  )}
+                </div>
+                <div className="plan-entries">
+                  {dayPlans.map((plan) => (
+                    <article
+                      className="entry"
+                      key={plan.lesson_plan_id}
+                      data-cy="content-card"
+                    >
+                      <header className="entry-header">
+                        <h3 className="entry-title">{plan.title}</h3>
+                        {canEdit && (
+                          <ItemActions
+                            name={plan.title}
+                            onEdit={() => onEdit(plan)}
+                            onDelete={() => onDelete(plan)}
+                          />
+                        )}
+                      </header>
+                      <p className="prose">{plan.content}</p>
+                    </article>
+                  ))}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
       )}
     </>
   );
@@ -145,30 +155,37 @@ export function LessonPlanList({ plans, canEdit, onAdd, onEdit, onDelete }) {
 export function NoteList({ notes, canEdit, onAdd, onEdit, onDelete }) {
   return (
     <>
-      <SectionHeading
-        title="Classroom Notes"
-        description="Important instructions and classroom expectations."
-        canEdit={canEdit}
-        addLabel="Add Note"
-        onAdd={onAdd}
+      <SectionHeader
+        title="Classroom notes"
+        description="Routines, expectations, and where to find things."
+        action={canEdit && <AddButton label="Add note" onClick={onAdd} />}
       />
       {notes.length === 0 ? (
-        <EmptyState
-          icon={ClipboardList}
-          title="No classroom notes yet"
-          text="Notes will appear here when added by the teacher."
-        />
+        <EmptyState icon={ClipboardList} title="No classroom notes yet">
+          {canEdit
+            ? "Write down what a stranger to your room would need to know."
+            : "The teacher hasn't added any notes."}
+        </EmptyState>
       ) : (
-        <div className="classroom-content-list">
+        <div className="note-list">
           {notes.map((note) => (
-            <ContentCard
+            <article
+              className="entry note"
               key={note.note_id}
-              icon={ClipboardList}
-              item={note}
-              canEdit={canEdit}
-              onEdit={onEdit}
-              onDelete={onDelete}
-            />
+              data-cy="content-card"
+            >
+              <header className="entry-header">
+                <h3 className="entry-title">{note.title}</h3>
+                {canEdit && (
+                  <ItemActions
+                    name={note.title}
+                    onEdit={() => onEdit(note)}
+                    onDelete={() => onDelete(note)}
+                  />
+                )}
+              </header>
+              <p className="prose">{note.content}</p>
+            </article>
           ))}
         </div>
       )}
@@ -177,44 +194,63 @@ export function NoteList({ notes, canEdit, onAdd, onEdit, onDelete }) {
 }
 
 export function StudentRoster({ students, canEdit, onAdd, onEdit, onDelete }) {
+  const [query, setQuery] = useState("");
+  const search = query.trim().toLowerCase();
+  const shown = students.filter((student) =>
+    student.fullname.toLowerCase().includes(search),
+  );
+
   return (
     <>
-      <SectionHeading
-        title="Student Roster"
-        description={`${students.length} students in this classroom.`}
-        canEdit={canEdit}
-        addLabel="Add Student"
-        onAdd={onAdd}
+      <SectionHeader
+        title="Roster"
+        description={`${students.length} ${students.length === 1 ? "student" : "students"} in this class.`}
+        action={canEdit && <AddButton label="Add student" onClick={onAdd} />}
       />
       {students.length === 0 ? (
-        <EmptyState
-          icon={Users}
-          title="No students yet"
-          text="Students will appear here when added to the class."
-        />
+        <EmptyState icon={Users} title="No students yet">
+          {canEdit
+            ? "Add students to build the roster and seating charts."
+            : "The teacher hasn't added any students."}
+        </EmptyState>
       ) : (
-        <div className="classroom-roster">
-          {students.map((student, index) => (
-            <div className="classroom-student-row" key={student.student_id}>
-              <div className="classroom-student-avatar">
-                <Users size={19} />
-              </div>
-              <div className="classroom-student-info">
-                <strong>{student.fullname}</strong>
-                <span>Student</span>
-              </div>
-              {canEdit && (
-                <ItemActions
-                  onEdit={() => onEdit(student)}
-                  onDelete={() => onDelete(student)}
-                />
-              )}
-              <span className="classroom-student-number">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-            </div>
-          ))}
-        </div>
+        <>
+          <div className="input-with-icon roster-search">
+            <Search size={15} aria-hidden="true" />
+            <label className="visually-hidden" htmlFor="roster-search">
+              Find a student
+            </label>
+            <input
+              id="roster-search"
+              className="input"
+              type="search"
+              placeholder="Search students by name"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
+          {shown.length === 0 ? (
+            <p className="muted roster-none">No student matches “{query}”.</p>
+          ) : (
+            <ol className="ledger roster">
+              {shown.map((student) => (
+                <li className="roster-row" key={student.student_id}>
+                  <span className="roster-number mono">
+                    {String(students.indexOf(student) + 1).padStart(2, "0")}
+                  </span>
+                  <span className="roster-name">{student.fullname}</span>
+                  {canEdit && (
+                    <ItemActions
+                      name={student.fullname}
+                      onEdit={() => onEdit(student)}
+                      onDelete={() => onDelete(student)}
+                    />
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
       )}
     </>
   );

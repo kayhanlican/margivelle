@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 
-// Copies text to the clipboard and briefly shows "Copied".
-export default function CopyButton({ text, label = "Copy" }) {
+// Copies text to the clipboard and confirms with "Copied" for two seconds.
+export default function CopyButton({ text, label = "Copy", size = "sm" }) {
   const [copied, setCopied] = useState(false);
 
   async function handleClick() {
@@ -18,12 +18,12 @@ export default function CopyButton({ text, label = "Copy" }) {
   return (
     <button
       type="button"
-      className="dashboard-small-button"
+      className={`btn btn--secondary btn--${size}`}
       onClick={handleClick}
-      aria-label={`${label} ${text}`}
+      aria-label={copied ? "Copied" : `${label} ${text}`}
     >
-      {copied ? <Check size={15} /> : <Copy size={15} />}
-      {copied ? "Copied" : label}
+      {copied ? <Check size={14} /> : <Copy size={14} />}
+      <span aria-live="polite">{copied ? "Copied" : label}</span>
     </button>
   );
 }

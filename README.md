@@ -48,8 +48,9 @@ This builds the frontend in watch mode and serves the app at
 ./bin/substitute_handoff_test
 ```
 
-Runs, in order: ESLint, Prettier, ruff (lint and format), pytest, a database
-reset, a webpack build, and the Cypress end-to-end tests (it starts its own
+Runs, in order: ESLint, Prettier, ruff (lint and format), pytest, a reset of
+the end-to-end database `var/cypress.sqlite3` (never your development
+database), a webpack build, and the Cypress end-to-end tests (it starts its own
 server on port 8000, so stop any running server first). The stylesheet
 checks in `tests/test_static.py` catch broken CSS that would otherwise fail
 silently in the browser. To run only the

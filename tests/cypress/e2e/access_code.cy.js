@@ -18,18 +18,12 @@ describe("Access codes", () => {
     cy.get("[data-cy=manage-access-codes]").click();
     cy.location("pathname").should("eq", "/access-codes");
     cy.get("[data-cy=open-access-form]").click();
-    cy.get("[data-cy=code-class-checkbox]").each(($box) => {
-      const wanted = $box.attr("data-class-name") === CLASS_NAME;
-      if ($box.prop("checked") !== wanted) cy.wrap($box).click();
-    });
-    cy.get("[data-cy=share-notes]").uncheck();
-    cy.get("[data-cy=share-roster]").uncheck();
-    cy.get("[data-cy=share-seating_chart]").should("be.disabled");
-    cy.get("[data-cy=generate-code]").click();
+    cy.generateCode(CLASS_NAME, ["lesson_plans"]);
 
     cy.get("[data-cy=generated-code]")
       .invoke("text")
       .then((code) => {
+        cy.get("[data-cy=code-done]").click();
         cy.logout();
 
         // Taylor redeems it and sees lesson plans only.

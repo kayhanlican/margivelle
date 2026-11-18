@@ -1,16 +1,22 @@
 import { useState } from "react";
 
-import Modal from "./Modal.jsx";
+import Dialog from "./Dialog.jsx";
 
 // Field-driven form for every simple item: a class, a lesson plan, a note,
-// or a student.  Each kind lists its fields; values are sent as typed except
-// that blank optional fields become null and numbers are converted.
-// Consecutive fields marked half share one row.
+// or a student.  Blank optional fields become null and numbers are
+// converted.  Consecutive fields marked half share one row.
 export const ITEM_FORMS = {
   classroom: {
-    title: "Class",
+    title: "class",
+    description: "Students and substitutes see the name, period, and room.",
     fields: [
-      { name: "name", label: "Class Name", required: true, maxLength: 200 },
+      {
+        name: "name",
+        label: "Class name",
+        required: true,
+        maxLength: 200,
+        placeholder: "e.g., Mathematics 7",
+      },
       {
         name: "period",
         label: "Period",
@@ -18,50 +24,76 @@ export const ITEM_FORMS = {
         min: 1,
         max: 20,
         half: true,
+        placeholder: "e.g., 3",
       },
-      { name: "room", label: "Room", maxLength: 100, half: true },
+      {
+        name: "room",
+        label: "Room",
+        maxLength: 100,
+        half: true,
+        placeholder: "e.g., 201",
+      },
     ],
   },
   lesson: {
-    title: "Lesson Plan",
+    title: "lesson plan",
+    description: "Substitutes see every lesson plan you share, by date.",
     fields: [
-      { name: "title", label: "Title", required: true, maxLength: 200 },
+      {
+        name: "title",
+        label: "Title",
+        required: true,
+        maxLength: 200,
+        placeholder: "e.g., Introduction to fractions",
+      },
       {
         name: "lesson_date",
-        label: "Lesson Date",
+        label: "Lesson date",
         type: "date",
         required: true,
       },
       {
         name: "content",
-        label: "Content",
+        label: "Plan",
         type: "textarea",
         required: true,
         maxLength: 10000,
+        placeholder: "Warm-up, activities, materials, and what to collect.",
       },
     ],
   },
   note: {
-    title: "Classroom Note",
+    title: "classroom note",
+    description: "Routines, expectations, and where things are.",
     fields: [
-      { name: "title", label: "Title", required: true, maxLength: 200 },
+      {
+        name: "title",
+        label: "Title",
+        required: true,
+        maxLength: 200,
+        placeholder: "e.g., Dismissal routine",
+      },
       {
         name: "content",
-        label: "Content",
+        label: "Note",
         type: "textarea",
         required: true,
         maxLength: 10000,
+        placeholder:
+          "e.g., Students stay seated until the bell. Calculators go back in the numbered pockets.",
       },
     ],
   },
   student: {
-    title: "Student",
+    title: "student",
+    description: "Students belong to this class only.",
     fields: [
       {
         name: "fullname",
-        label: "Student Name",
+        label: "Full name",
         required: true,
         maxLength: 200,
+        placeholder: "e.g., Ava Robinson",
       },
     ],
   },
@@ -106,37 +138,6 @@ export default function ItemEditor({ kind, item, onClose, onSave }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  function renderField(field) {
-    const inputProps = {
-      name: field.name,
-      value: values[field.name],
-      required: field.required,
-      maxLength: field.maxLength,
-      disabled: saving,
-      onChange: (event) =>
-        setValues((previous) => ({
-          ...previous,
-          [field.name]: event.target.value,
-        })),
-    };
-    return (
-      <label key={field.name}>
-        {field.label}
-        {field.type === "textarea" ? (
-          <textarea rows={7} {...inputProps} />
-        ) : (
-          <input
-            type={field.type ?? "text"}
-            min={field.min}
-            max={field.max}
-            placeholder={field.required ? undefined : "Optional"}
-            {...inputProps}
-          />
-        )}
-      </label>
-    );
-  }
-
   async function handleSubmit(event) {
     event.preventDefault();
     setSaving(true);
@@ -149,32 +150,55 @@ export default function ItemEditor({ kind, item, onClose, onSave }) {
     }
   }
 
+  function renderField(field) {
+    const id = `item-${field.name}`;
+    const props = {
+      id,
+      name: field.name,
+      value: values[field.name],
+      required: field.required,
+      maxLength: field.maxLength,
+      placeholder: field.placeholder,
+      disabled: saving,
+      onChange: (event) =>
+        setValues((previous) => ({
+          ...previous,
+          [field.name]: event.target.value,
+        })),
+    };
+    return (
+      <div className="field" key={field.name}>
+        <label className="field-label" htmlFor={id}>
+          {field.label}
+          {!field.required && <span className="field-optional">Optional</span>}
+        </label>
+        {field.type === "textarea" ? (
+          <textarea className="textarea" rows={8} {...props} />
+        ) : (
+          <input
+            className="input"
+            type={field.type ?? "text"}
+            min={field.min}
+            max={field.max}
+            {...props}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
-    <Modal
-      title={`${item ? "Edit" : "Add"} ${form.title}`}
+    <Dialog
+      title={`${item ? "Edit" : "New"} ${form.title}`}
+      description={form.description}
       onClose={onClose}
       busy={saving}
-    >
-      <form className="classroom-editor-form" onSubmit={handleSubmit}>
-        {groupFields(form.fields).map((group) =>
-          group.length > 1 ? (
-            <div className="classroom-form-columns" key={group[0].name}>
-              {group.map(renderField)}
-            </div>
-          ) : (
-            renderField(group[0])
-          ),
-        )}
-
-        {error && (
-          <p className="classroom-form-error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="classroom-modal-actions">
+      onSubmit={handleSubmit}
+      footer={
+        <>
           <button
             type="button"
-            className="classroom-secondary-button"
+            className="btn btn--ghost"
             onClick={onClose}
             disabled={saving}
           >
@@ -182,14 +206,31 @@ export default function ItemEditor({ kind, item, onClose, onSave }) {
           </button>
           <button
             type="submit"
-            className="classroom-primary-button"
+            className="btn btn--primary"
             disabled={saving}
             data-cy="item-editor-save"
           >
-            {saving ? "Saving..." : item ? "Save Changes" : "Save"}
+            {saving ? "Saving…" : item ? "Save changes" : `Add ${form.title}`}
           </button>
-        </div>
-      </form>
-    </Modal>
+        </>
+      }
+    >
+      <div className="form">
+        {groupFields(form.fields).map((group) =>
+          group.length > 1 ? (
+            <div className="form-row" key={group[0].name}>
+              {group.map(renderField)}
+            </div>
+          ) : (
+            renderField(group[0])
+          ),
+        )}
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    </Dialog>
   );
 }

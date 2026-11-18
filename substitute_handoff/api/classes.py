@@ -99,6 +99,7 @@ def list_admin_classes(connection, user):
             classes.name,
             classes.period,
             classes.room,
+            teachers.fullname AS teacher_name,
             schools.name AS school_name,
             COUNT(students.student_id) AS student_count
         FROM classes

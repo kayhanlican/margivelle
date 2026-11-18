@@ -1,37 +1,26 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import {
-  ArrowRight,
-  BookOpen,
-  Building2,
-  FileText,
-  KeyRound,
-  Plus,
-  School,
-  Users,
-} from "lucide-react";
+import { ArrowRight, ChevronRight, KeyRound, Plus, School } from "lucide-react";
 
 import { apiRequest, useApiData } from "../api.js";
-import DashboardLayout, {
-  DashboardSection,
-  StatCard,
-} from "../components/DashboardLayout.jsx";
+import { EmptyState, LoadingRows, Notice } from "../components/Feedback.jsx";
 import ItemEditor from "../components/ItemEditor.jsx";
-import { STATUS_LABELS } from "./access/accessCodes.js";
-import { TEACHER_NAV } from "./teacherNav.js";
+import PageHeader from "../components/PageHeader.jsx";
+import { formatToday, formatWindow, greeting } from "../dates.js";
+import { Status, classNames, isCurrent } from "./access/accessCodes.js";
 
-function sum(items, field) {
-  return items.reduce((total, item) => total + item[field], 0);
-}
+const sum = (items, field) =>
+  items.reduce((total, item) => total + item[field], 0);
 
 export default function TeacherDashboard({ user }) {
   const navigate = useNavigate();
   const classesApi = useApiData("/api/v1/classes");
   const codesApi = useApiData("/api/v1/access-codes");
-  const [creatingClass, setCreatingClass] = useState(false);
+  const [creating, setCreating] = useState(false);
 
   const classes = classesApi.data ?? [];
   const codes = codesApi.data ?? [];
+  const currentCodes = codes.filter(isCurrent);
   const loading = classesApi.data === null;
   const show = (value) => (loading ? "—" : value);
 
@@ -44,190 +33,167 @@ export default function TeacherDashboard({ user }) {
   }
 
   return (
-    <DashboardLayout
-      user={user}
-      roleLabel="Teacher"
-      eyebrow="TEACHER WORKSPACE"
-      subtitle="Manage your classroom and keep everything ready for substitute teachers."
-      navItems={TEACHER_NAV}
-      activeHref="/dashboard#overview"
-    >
-      {(classesApi.error || codesApi.error) && (
-        <p className="dashboard-error" role="alert">
-          {classesApi.error || codesApi.error}
-        </p>
-      )}
-
-      <section className="dashboard-stats">
-        <StatCard
-          icon={School}
-          label="My Classes"
-          value={show(classes.length)}
-          caption="Classes you manage"
-        />
-        <StatCard
-          icon={Users}
-          label="Students"
-          value={show(sum(classes, "student_count"))}
-          caption="Students across your classes"
-        />
-        <StatCard
-          icon={BookOpen}
-          label="Lesson Plans"
-          value={show(sum(classes, "lesson_plan_count"))}
-          caption="Prepared lesson plans"
-        />
-        <StatCard
-          icon={KeyRound}
-          label="Active Access Codes"
-          value={show(codes.filter((code) => code.status === "active").length)}
-          caption="Substitutes with access now"
-        />
-      </section>
-
-      <DashboardSection
-        id="my-classes"
-        title="My Classes"
-        description="Create and manage the classrooms you teach."
+    <>
+      <PageHeader
+        eyebrow={formatToday()}
+        title={`${greeting()}, ${user.fullname.split(" ")[0]}`}
+        description="Keep each class ready for whoever walks in next."
         actions={
           <button
             type="button"
-            className="dashboard-primary-button"
-            onClick={() => setCreatingClass(true)}
+            className="btn btn--primary"
+            onClick={() => setCreating(true)}
             data-cy="create-class"
           >
-            <Plus size={18} />
-            Create Class
+            <Plus size={16} /> New class
           </button>
         }
-      >
-        {loading && <p>Loading classes...</p>}
-        {!loading && classes.length === 0 && (
-          <div className="dashboard-empty-state">
-            <div className="dashboard-empty-icon">
-              <School size={30} />
-            </div>
-            <h3>No classes yet</h3>
-            <p>
-              Create your first class to start adding students and resources.
+      />
+
+      {(classesApi.error || codesApi.error) && (
+        <Notice tone="error">{classesApi.error || codesApi.error}</Notice>
+      )}
+
+      <dl className="figures">
+        <div className="figure">
+          <dt>Classes</dt>
+          <dd>{show(classes.length)}</dd>
+        </div>
+        <div className="figure">
+          <dt>Students</dt>
+          <dd>{show(sum(classes, "student_count"))}</dd>
+        </div>
+        <div className="figure">
+          <dt>Lesson plans</dt>
+          <dd>{show(sum(classes, "lesson_plan_count"))}</dd>
+        </div>
+        <div className="figure">
+          <dt>Substitutes with access</dt>
+          <dd>
+            {show(codes.filter((code) => code.status === "active").length)}
+          </dd>
+        </div>
+      </dl>
+
+      <section className="section">
+        <div className="section-header">
+          <div>
+            <h2 className="section-title">Your classes</h2>
+            <p className="section-description">
+              Open a class to edit its plans, notes, roster, and seating.
             </p>
           </div>
-        )}
-        {classes.length > 0 && (
-          <div className="dashboard-class-grid">
-            {classes.map((classroom) => (
+        </div>
+        {loading && <LoadingRows />}
+        {!loading && classes.length === 0 && (
+          <EmptyState
+            icon={School}
+            title="No classes yet"
+            action={
               <button
                 type="button"
-                className="dashboard-class-card"
-                key={classroom.class_uuid}
-                onClick={() => navigate(`/classes/${classroom.class_uuid}`)}
-                data-cy="class-card"
+                className="btn btn--primary"
+                onClick={() => setCreating(true)}
               >
-                <div className="dashboard-class-card-top">
-                  <School size={24} />
-                  <ArrowRight size={18} />
-                </div>
-                <h3>{classroom.name}</h3>
-                <p>{user.school?.name}</p>
-                <div className="dashboard-class-card-meta">
-                  <span>Period {classroom.period ?? "—"}</span>
-                  <span>{classroom.room || "No room"}</span>
-                  <span>{classroom.student_count} students</span>
-                </div>
+                <Plus size={16} /> New class
               </button>
-            ))}
-          </div>
+            }
+          >
+            Add your first class to start a logbook a substitute can use.
+          </EmptyState>
         )}
-      </DashboardSection>
-
-      <DashboardSection
-        id="substitute-access"
-        title="Substitute Access"
-        description="Give substitutes temporary access to selected classes."
-      >
-        <div className="teacher-access-card">
-          <div className="teacher-access-content">
-            <div className="teacher-access-icon">
-              <KeyRound size={26} />
-            </div>
-            <div>
-              <h3>Access Codes</h3>
-              <div className="teacher-access-counts">
-                {["active", "scheduled", "unused"].map((status) => (
-                  <span
-                    key={status}
-                    className={`access-status access-status-${status}`}
-                  >
-                    {codes.filter((code) => code.status === status).length}{" "}
-                    {STATUS_LABELS[status]}
+        {classes.length > 0 && (
+          <ul className="ledger register">
+            {classes.map((classroom) => (
+              <li key={classroom.class_uuid}>
+                <Link
+                  className="ledger-link register-row"
+                  to={`/classes/${classroom.class_uuid}`}
+                  data-cy="class-card"
+                >
+                  <span className="register-period">
+                    <span className="register-period-label">Period</span>
+                    {classroom.period ?? "—"}
                   </span>
-                ))}
-              </div>
-              <p>
-                Generate codes, copy or email them to substitutes, and review or
-                revoke current and past codes.
-              </p>
-              <Link
-                to="/access-codes"
-                className="dashboard-primary-button"
-                data-cy="manage-access-codes"
-              >
-                <KeyRound size={18} />
-                Manage Access Codes
-                <ArrowRight size={18} />
-              </Link>
-            </div>
+                  <span className="register-main">
+                    <span className="register-name">{classroom.name}</span>
+                    <span className="register-sub">
+                      {classroom.room || "No room"}
+                    </span>
+                  </span>
+                  <span className="register-stat">
+                    <strong>{classroom.student_count}</strong> students
+                  </span>
+                  <span className="register-stat">
+                    <strong>{classroom.lesson_plan_count}</strong> plans
+                  </span>
+                  <ChevronRight className="ledger-chevron" size={18} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="section">
+        <div className="section-header">
+          <div>
+            <h2 className="section-title">Substitute access</h2>
+            <p className="section-description">
+              Codes that can still give a substitute access.
+            </p>
+          </div>
+          <div className="button-row">
+            <Link className="btn btn--secondary" to="/access-codes?new=1">
+              <KeyRound size={15} /> New access code
+            </Link>
+            <Link
+              className="btn btn--ghost"
+              to="/access-codes"
+              data-cy="manage-access-codes"
+            >
+              Manage access <ArrowRight size={15} />
+            </Link>
           </div>
         </div>
-      </DashboardSection>
-
-      <DashboardSection
-        title="School & Account"
-        description="Your school and personal account information."
-      >
-        <div className="teacher-info-grid">
-          <div className="teacher-info-card" id="my-school">
-            <Building2 size={24} />
-            <h3>My School</h3>
-            {[
-              ["School Name", user.school?.name],
-              ["Street Address", user.school?.address],
-              ["City", user.school?.city],
-              ["State", user.school?.state],
-              ["ZIP Code", user.school?.zip_code],
-            ].map(([label, value]) => (
-              <div className="teacher-account-detail" key={label}>
-                <span>{label}</span>
-                <strong>{value || "Not provided"}</strong>
-              </div>
+        {codesApi.data === null && <LoadingRows rows={2} />}
+        {codesApi.data !== null && currentCodes.length === 0 && (
+          <EmptyState icon={KeyRound} title="No current access codes">
+            When you need a substitute, create a code for the classes they cover
+            and choose what they can see.
+          </EmptyState>
+        )}
+        {currentCodes.length > 0 && (
+          <ul className="ledger">
+            {currentCodes.slice(0, 4).map((code) => (
+              <li key={code.access_code_id} className="code-summary">
+                <span className="code code-summary-code">{code.code}</span>
+                <Status status={code.status} />
+                <span className="code-summary-classes">{classNames(code)}</span>
+                <span className="muted code-summary-window">
+                  {formatWindow(code.starts_at, code.ends_at)}
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
+        )}
+        {currentCodes.length > 4 && (
+          <p className="section-footnote">
+            <Link to="/access-codes">
+              See all {currentCodes.length} current codes
+            </Link>
+          </p>
+        )}
+      </section>
 
-          <div className="teacher-info-card" id="account-settings">
-            <FileText size={24} />
-            <h3>Account Information</h3>
-            {[
-              ["Name", user.fullname],
-              ["Email", user.email],
-              ["Role", "Teacher"],
-            ].map(([label, value]) => (
-              <div className="teacher-account-detail" key={label}>
-                <span>{label}</span>
-                <strong>{value}</strong>
-              </div>
-            ))}
-          </div>
-        </div>
-      </DashboardSection>
-
-      {creatingClass && (
+      {creating && (
         <ItemEditor
           kind="classroom"
           item={null}
-          onClose={() => setCreatingClass(false)}
+          onClose={() => setCreating(false)}
           onSave={createClass}
         />
       )}
-    </DashboardLayout>
+    </>
   );
 }
