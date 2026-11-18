@@ -1,189 +1,184 @@
+<div align="center">
+
+<img src=".github/assets/logo.svg" width="64" height="64" alt="">
+
 # Substitute Handoff
 
-A web app for a regular teacher to keep a digital classroom logbook (lesson
-plans, classroom notes, roster, seating charts) and give a substitute
-temporary, limited access to it with an access code.
+**A classroom logbook a teacher can hand to a substitute, safely, with a single code.**
 
-Built for EECS 497 with Flask, SQLite, and React. All student data is
-fictional.
+![Python 3.12+](https://img.shields.io/badge/Python-3.12+-1f5a4c?logo=python&logoColor=white)
+![Flask 3](https://img.shields.io/badge/Flask-3-1f5a4c?logo=flask&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-1f5a4c?logo=react&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-3-1f5a4c?logo=sqlite&logoColor=white)
 
-## Setup
+[Quick start](#quick-start) · [Take the tour](#take-the-tour) · [How it fits together](#how-it-fits-together) · [Development](#development)
 
-Requires Python 3.12+, Node 24+, and `sqlite3`. From the repository root:
+<img src=".github/assets/landing.png" alt="Substitute Handoff landing page" width="900">
 
-```bash
-./bin/substitute_handoff_install
-```
+</div>
 
-```bash
-source env/bin/activate
-```
+## Why it exists
 
-This creates the `env/` virtualenv, installs the Python package (editable)
-with pytest and ruff, and installs the npm packages.
+When a teacher is out, the substitute walks into an unfamiliar room with a folder of
+notes, if they are lucky. Substitute Handoff keeps each class's lesson plans, routines,
+roster, and seating chart in one place, and lets the teacher share exactly what the
+substitute needs, for exactly as long as they need it.
 
-## Database
+- **Teachers** keep a logbook for every class and generate access codes: pick the
+  classes, choose what to share, set the window, then copy the code or email it.
+- **Substitutes** redeem the code and see a read-only classroom that opens on the
+  day's plan. Access starts and ends on its own; the teacher can revoke it at any time.
+- **Administrators** approve teachers who ask to join their school and see a class
+  directory. Classroom content stays private to each teacher.
 
-The database is always rebuilt from `sql/schema.sql` and `sql/data.sql`.
-There is no production data and no migration tool.
+Every rule is enforced by the server, not the interface. Light and dark themes, text
+size, high contrast, and reduced motion are built in.
 
-```bash
-./bin/substitute_handoff_db reset
-```
+<table>
+  <tr>
+    <td width="50%"><img src=".github/assets/classroom.png" alt="A teacher's classroom overview"><br><sub><b>Classroom.</b> The latest plan first, then notes, roster, and seating.</sub></td>
+    <td width="50%"><img src=".github/assets/access-code.png" alt="A newly generated access code"><br><sub><b>Access codes.</b> A four-step generator ends with Copy or Email.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src=".github/assets/substitute-dark.png" alt="The substitute dashboard in dark mode"><br><sub><b>Substitutes.</b> Redeem a code, then open the classrooms shared with you.</sub></td>
+    <td width="50%"><img src=".github/assets/admin-requests-dark.png" alt="An administrator reviewing access requests"><br><sub><b>Administrators.</b> Approve teachers who ask to join the school.</sub></td>
+  </tr>
+</table>
 
-`create` and `destroy` are also available.
+## Quick start
 
-To upgrade an existing database to a newer schema without losing data:
-
-```bash
-./bin/substitute_handoff_db migrate
-```
-
-It backs the file up to `var/backups/`, applies each `sql/migrations/NNN_*.sql`
-newer than the database's `PRAGMA user_version`, and checks foreign keys.
-New databases from `reset` are already current.
-
-## Run
-
-```bash
-./bin/substitute_handoff_run
-```
-
-This builds the frontend in watch mode and serves the app at
-<http://localhost:8000>.
-
-## Test
+You need **Python 3.12+**, **Node.js 24+**, **Git**, and the **`sqlite3` command-line
+tool** (preinstalled on macOS; `sudo apt install sqlite3` on Debian/Ubuntu). The
+scripts are Bash, so on Windows use WSL.
 
 ```bash
-./bin/substitute_handoff_test
+git clone https://github.com/kayhanlican/substitute-handoff.git
+cd substitute-handoff
+./bin/substitute_handoff_install        # creates env/, installs Python and npm packages
+source env/bin/activate                 # do this in every new terminal
+./bin/substitute_handoff_db create      # builds var/substitute_handoff.sqlite3 with demo data
+./bin/substitute_handoff_run            # builds the frontend and serves http://localhost:8000
 ```
 
-Runs, in order: ESLint, Prettier, ruff (lint and format), pytest, a reset of
-the end-to-end database `var/cypress.sqlite3` (never your development
-database), a webpack build, and the Cypress end-to-end tests (it starts its own
-server on port 8000, so stop any running server first). The stylesheet
-checks in `tests/test_static.py` catch broken CSS that would otherwise fail
-silently in the browser. To run only the
-backend tests:
+Open **<http://localhost:8000>** and log in with an account below. The first install
+also downloads Cypress (the browser test runner), which can take a few minutes. Port
+8000 busy? Use `PORT=8010 ./bin/substitute_handoff_run`.
 
-```bash
-pytest -v tests
-```
+## Take the tour
 
-## Seed accounts
+Every demo account uses the password **`password123`**.
 
-Every seed account's password is `password123`.
-
-| Name | Email | Role |
+| Account | Role | Try this |
 |---|---|---|
-| Jordan Lee | `jordan.lee@example.com` | Teacher, Arbor Creek (six classes) |
-| Riley Park | `riley.park@example.com` | Teacher, Arbor Creek |
-| Sam Ortiz | `sam.ortiz@example.com` | Teacher, Huron Valley |
-| Morgan Chen | `morgan.chen@example.com` | Admin, Arbor Creek |
-| Pat Kim | `pat.kim@example.com` | Admin, Huron Valley |
-| Taylor Brooks | `taylor.brooks@example.com` | Substitute |
-| Alex Rivera | `alex.rivera@example.com` | Substitute |
+| `jordan.lee@example.com` | Teacher, Arbor Creek | Open a class; create a code under **Substitute access** |
+| `taylor.brooks@example.com` | Substitute | Already has access to three of Jordan's classes |
+| `alex.rivera@example.com` | Substitute | Redeem the code Jordan just created |
+| `morgan.chen@example.com` | Admin, Arbor Creek | Approve Casey under **Access requests** |
+| `casey.morgan@example.com` | Teacher, no school yet | Sees the pending-approval screen |
+| `drew.patel@example.com` | Teacher, no school yet | Was declined; reads the reason and asks again |
 
-Seed access codes (see the top of `sql/data.sql`): Taylor already has active
-access to Jordan's first three classes (`TAYLR-SEED2`); `ALEXR-SEED3` was
-emailed to Alex and is unused; `CPYMX-SEED4` is unused and can be redeemed by
-any substitute.
+A good five-minute loop: as **Jordan**, generate a code that shares only lesson plans
+and copy it; as **Alex**, redeem it and open the class (only Lesson plans appears);
+back as Jordan, revoke it, and Alex loses access on the next page load. Emails are
+not sent in development; they appear in the terminal running the server.
 
-Seed teachers without a school: Casey Morgan (`casey.morgan@example.com`)
-has a pending request to Arbor Creek, and Drew Patel
-(`drew.patel@example.com`) was declined by Huron Valley. Avery Brooks
-(`avery.brooks@example.com`) is a second Arbor Creek admin.
+## How it fits together
 
-Anyone can sign up at `/signup` as a substitute or a teacher. A new teacher
-then asks to join a school; every administrator of that school is emailed,
-and one of them approves or declines it under **Access requests**. Until
-approved, a teacher cannot create classes or access codes (enforced by the
-server). Administrator accounts are never created by signing up.
+```mermaid
+flowchart LR
+  B["Browser<br/>React single-page app"] -- "JSON /api/v1" --> F["Flask<br/>substitute_handoff/"]
+  W["webpack --watch"] -- "builds static/js/bundle.js" --> F
+  F -- "sqlite3 module" --> D[("SQLite<br/>var/*.sqlite3")]
+  F -- "smtplib, or the log in development" --> M["Email"]
+```
 
-## Email
+- **Flask** serves `static/index.html` for every app route and a JSON API under
+  `/api/v1`. Each write runs in one `with connection:` transaction, and the shared
+  permission checks (who is logged in, who may see or edit a class) live in
+  `api/auth.py`.
+- **React** (`substitute_handoff/js/`) is bundled by **webpack** into
+  `static/js/bundle.js`, which is not committed. The run script rebuilds it on save and
+  Flask reloads on Python changes, so during development you only refresh the browser.
+- **SQLite** is created from `sql/schema.sql` and `sql/data.sql`. There is no ORM and
+  no migration framework: plain SQL files and a small script.
 
-Teachers manage codes on the **Substitute Access** page (`/access-codes`) and can email a code with **Share by Email**. By default email is not
-sent: it is logged by Flask and kept in `substitute_handoff.mail.SENT_EMAILS`.
-To send real email over SMTP with STARTTLS, set these before running:
+```text
+bin/                  install, run, db, and test scripts
+sql/                  schema, demo data, and migrations
+substitute_handoff/
+  api/                routes: accounts, classes, classroom, seating, access codes, school requests
+  js/                 React pages, components, and preferences (theme, text size, motion)
+  static/css/         tokens.css (light and dark themes), then components and page styles
+tests/                pytest suites and Cypress end-to-end specs
+```
+
+[`proposal.md`](proposal.md) records the architecture and the reasoning behind it.
+
+## Development
+
+### Checks
+
+```bash
+pytest -v tests                    # 209 backend tests: API, permissions, schema, migration
+npx eslint substitute_handoff/js   # JavaScript lint; formatting: npx prettier --check substitute_handoff/js
+ruff check substitute_handoff tests
+./bin/substitute_handoff_test      # all of the above, plus the Cypress browser tests
+```
+
+The full test script uses its own database, `var/cypress.sqlite3`, and starts its own
+server on port 8000, so stop `substitute_handoff_run` before running it.
+
+### Database
+
+```bash
+./bin/substitute_handoff_db reset     # start over with fresh demo data (discards your changes)
+./bin/substitute_handoff_db migrate   # upgrade an existing database in place, after a backup
+```
+
+`migrate` copies the database to `var/backups/` and applies each `sql/migrations/*.sql`
+newer than its `PRAGMA user_version`. To work with a separate file, set
+`SUBSTITUTE_HANDOFF_DATABASE=var/other.sqlite3` for both the `db` and `run` scripts.
+
+### Email
+
+By default nothing is sent: each message is printed to the server log, marked
+`[email suppressed]`. To deliver real email over SMTP with STARTTLS:
 
 ```bash
 export SUBSTITUTE_HANDOFF_MAIL_SUPPRESS=0
-export SUBSTITUTE_HANDOFF_MAIL_SERVER=smtp.gmail.com
+export SUBSTITUTE_HANDOFF_MAIL_SERVER=smtp.example.com
 export SUBSTITUTE_HANDOFF_MAIL_PORT=587
 export SUBSTITUTE_HANDOFF_MAIL_USERNAME=you@example.com
 export SUBSTITUTE_HANDOFF_MAIL_PASSWORD='an app password'
 export SUBSTITUTE_HANDOFF_MAIL_SENDER=you@example.com
-export SUBSTITUTE_HANDOFF_BASE_URL=http://localhost:8000
+export SUBSTITUTE_HANDOFF_BASE_URL=http://localhost:8000   # used for links in emails
 ```
 
-Never commit credentials. If sending fails, Share reports the error and
-changes nothing; press Send again.
+Never commit credentials.
 
-## Settings, appearance, and accessibility
+### Troubleshooting
 
-Everyone has **Settings** (account menu, or `/settings`): profile and photo,
-sign-in and security (email and password changes need the current password;
-security notices are always emailed), appearance (System, Light, Dark),
-accessibility (text size, high contrast, reduced motion), notifications, and
-privacy. Settings are saved to the account and cached in the browser, which
-applies them before the first paint so dark pages never flash white. Before
-signing in, the theme can be changed in the page footer; a new account starts
-with those choices.
+| Symptom | Fix |
+|---|---|
+| `flask: command not found` | Activate the environment: `source env/bin/activate`. |
+| `can't find database` | Create it: `./bin/substitute_handoff_db create`. |
+| Blank page right after starting | webpack is still building the bundle; wait a few seconds and refresh. |
+| `Port 8000 is in use by another program` | Pick another port: `PORT=8010 ./bin/substitute_handoff_run`. |
+| `sqlite3: command not found` | Install the SQLite command-line tool (see Quick start). |
 
-Accessibility notes: every control is reachable by keyboard with a visible
-focus ring; dialogs trap and restore focus and close with Escape; status
-messages use live regions; touch targets are at least 28-44px; colors meet
-WCAG 2.2 AA contrast in both themes (High contrast goes further). Known
-limits: no automated accessibility audit has been run, the decorative theme
-previews and product previews are described to screen readers as a whole,
-and photo uploads are not re-encoded (they are type-checked by signature and
-served with `nosniff`).
+## Security at a glance
 
-## Architecture
+Passwords are hashed with Werkzeug, and sessions last 24 hours in `HttpOnly`,
+`SameSite=Lax` cookies. Access codes are random, single-use, time-boxed, revocable,
+and rate-limited: five wrong guesses lock redemption for 15 minutes. A code emailed to
+an address can be redeemed only by the account that held that address when it was
+sent. Teachers join a school only after one of its administrators approves them.
+Profile photos are checked by content, limited in size, and shown to others only with
+the owner's consent. All student data in this repository is fictional.
 
-`proposal.md` is the design document; its Section 0 lists changes made during
-implementation. In short:
+## About
 
-```
-sql/schema.sql            11 tables; an access code is the only source of
-                          substitute access
-substitute_handoff/
-  __init__.py             the Flask app
-  config.py               settings (read through app.config)
-  model.py                get_db(); close_db() never commits
-  views.py                serves the React app for client-side routes
-  mail.py                 access-code email
-  api/
-    common.py             JSON error handlers, validators, time helpers
-    auth.py               sessions, passwords, and every permission check
-    accounts.py           signup, sessions, profile, security, settings
-    avatars.py            profile photo upload, removal, and serving
-    school_requests.py    school directory, teacher requests, admin decisions
-    classes.py            class list (per role), create, detail, update, delete
-    classroom.py          lesson plans, notes, students
-    seating.py            seating charts
-    access_codes.py       generate, list, share, revoke, redeem
-  js/
-    api.js                apiRequest() and useApiData(); the only fetch
-    dates.js, categories.js
-    preferences.js        theme, text size, contrast, motion on <html>
-    components/           DashboardLayout, Modal, ItemEditor, ConfirmDialog,
-                          CopyButton, SiteHeader, AccountOptions
-    pages/                dashboards, login and signup
-    pages/access/         the teacher's access-code page (/access-codes)
-    pages/admin/          school page and access requests (/requests)
-    pages/settings/       settings sections (/settings/<section>)
-    pages/classroom/      classroom page, content lists, seating charts
-tests/                    pytest suites and Cypress end-to-end tests
-```
-
-Rules worth knowing before changing code:
-
-- Every write runs inside `with connection:`; that is the only commit point.
-- Routes call `require_login()`, then `require_role()` or
-  `get_owned_class()` / `get_viewable_class()`. A user who cannot see a class
-  gets 404.
-- Errors are raised with `flask.abort(code, description=...)` and returned as
-  `{"message", "status_code"}`.
-- The frontend reloads data from the server after every change instead of
-  editing local copies.
+Substitute Handoff is a capstone project for **EECS 497: Human-Centered Software
+Design** at the University of Michigan, built by **Can Kayhanli**, **Gavin Lauer**,
+and **Rahil Bhatia**. It is a course project, not an official University of Michigan
+product.
