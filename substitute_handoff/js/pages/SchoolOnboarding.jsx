@@ -17,17 +17,43 @@ export default function SchoolOnboarding({ user, onUserChange }) {
   const requests = requestsApi.data ?? [];
   const latest = requests[0];
   const [asking, setAsking] = useState(false);
+  const [check, setCheck] = useState({ busy: false, note: null });
 
+  // Fetch the request and the account again.  A decision changes the page
+  // on its own (approval swaps in the dashboard); otherwise say so, since an
+  // unchanged page would look like the button did nothing.
   async function checkStatus() {
-    requestsApi.reload();
-    onUserChange(await apiRequest("/api/v1/accounts/sessions/me"));
+    setCheck({ busy: true, note: null });
+    try {
+      const [fresh, me] = await Promise.all([
+        apiRequest("/api/v1/school-requests"),
+        apiRequest("/api/v1/accounts/sessions/me"),
+      ]);
+      requestsApi.setData(fresh);
+      onUserChange(me);
+      const time = new Date().toLocaleTimeString([], {
+        hour: "numeric",
+        minute: "2-digit",
+      });
+      setCheck({
+        busy: false,
+        note: {
+          tone: "info",
+          text: `Still waiting for a decision. Checked at ${time}.`,
+        },
+      });
+    } catch (err) {
+      setCheck({ busy: false, note: { tone: "error", text: err.message } });
+    }
   }
 
   let content;
   if (requestsApi.data === null) {
     content = <LoadingRows rows={3} />;
   } else if (latest?.status === "pending") {
-    content = <PendingRequest request={latest} onCheck={checkStatus} />;
+    content = (
+      <PendingRequest request={latest} onCheck={checkStatus} check={check} />
+    );
   } else if (latest?.status === "rejected" && !asking) {
     content = (
       <RejectedRequest request={latest} onAskAgain={() => setAsking(true)} />
@@ -82,7 +108,7 @@ function OnboardingStep({ state, label }) {
   );
 }
 
-function PendingRequest({ request, onCheck }) {
+function PendingRequest({ request, onCheck, check }) {
   return (
     <section className="request-status" data-cy="request-pending">
       <span className="request-status-mark request-status-mark--pending">
@@ -107,9 +133,16 @@ function PendingRequest({ request, onCheck }) {
             type="button"
             className="btn btn--secondary"
             onClick={onCheck}
+            disabled={check.busy}
+            data-cy="check-status"
           >
-            Check status
+            {check.busy ? "Checking…" : "Check status"}
           </button>
+        </div>
+        <div aria-live="polite" data-cy="check-status-result">
+          {check.note && (
+            <Notice tone={check.note.tone}>{check.note.text}</Notice>
+          )}
         </div>
       </div>
     </section>

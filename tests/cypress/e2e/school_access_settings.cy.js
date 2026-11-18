@@ -35,6 +35,11 @@ describe("Teacher school access", () => {
     cy.get("#request-message").type("Room 114, grade 7.");
     cy.get("[data-cy=send-request]").click();
     cy.get("[data-cy=request-pending]").should("contain", "Arbor Creek");
+    cy.get("[data-cy=check-status]").click();
+    cy.get("[data-cy=check-status-result]").should(
+      "contain",
+      "Still waiting for a decision",
+    );
     cy.contains(".nav-link", "Substitute access").should("not.exist");
     cy.logout();
 
