@@ -1,15 +1,13 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   BookOpen,
   Building2,
   FileText,
   KeyRound,
-  LayoutDashboard,
   Plus,
   School,
-  Settings,
   Users,
 } from "lucide-react";
 
@@ -19,15 +17,8 @@ import DashboardLayout, {
   StatCard,
 } from "../components/DashboardLayout.jsx";
 import ItemEditor from "../components/ItemEditor.jsx";
-import SubstituteAccessPanel from "./SubstituteAccessPanel.jsx";
-
-const NAV_ITEMS = [
-  { href: "#overview", label: "Dashboard", icon: LayoutDashboard },
-  { href: "#my-classes", label: "My Classes", icon: School },
-  { href: "#substitute-access", label: "Substitute Access", icon: KeyRound },
-  { href: "#my-school", label: "My School", icon: Building2 },
-  { href: "#account-settings", label: "Account", icon: Settings },
-];
+import { STATUS_LABELS } from "./access/accessCodes.js";
+import { TEACHER_NAV } from "./teacherNav.js";
 
 function sum(items, field) {
   return items.reduce((total, item) => total + item[field], 0);
@@ -58,7 +49,8 @@ export default function TeacherDashboard({ user }) {
       roleLabel="Teacher"
       eyebrow="TEACHER WORKSPACE"
       subtitle="Manage your classroom and keep everything ready for substitute teachers."
-      navItems={NAV_ITEMS}
+      navItems={TEACHER_NAV}
+      activeHref="/dashboard#overview"
     >
       {(classesApi.error || codesApi.error) && (
         <p className="dashboard-error" role="alert">
@@ -151,13 +143,42 @@ export default function TeacherDashboard({ user }) {
       <DashboardSection
         id="substitute-access"
         title="Substitute Access"
-        description="Generate access codes and control what substitutes can see."
+        description="Give substitutes temporary access to selected classes."
       >
-        <SubstituteAccessPanel
-          classes={classes}
-          codes={codes}
-          onChange={codesApi.reload}
-        />
+        <div className="teacher-access-card">
+          <div className="teacher-access-content">
+            <div className="teacher-access-icon">
+              <KeyRound size={26} />
+            </div>
+            <div>
+              <h3>Access Codes</h3>
+              <div className="teacher-access-counts">
+                {["active", "scheduled", "unused"].map((status) => (
+                  <span
+                    key={status}
+                    className={`access-status access-status-${status}`}
+                  >
+                    {codes.filter((code) => code.status === status).length}{" "}
+                    {STATUS_LABELS[status]}
+                  </span>
+                ))}
+              </div>
+              <p>
+                Generate codes, copy or email them to substitutes, and review or
+                revoke current and past codes.
+              </p>
+              <Link
+                to="/access-codes"
+                className="dashboard-primary-button"
+                data-cy="manage-access-codes"
+              >
+                <KeyRound size={18} />
+                Manage Access Codes
+                <ArrowRight size={18} />
+              </Link>
+            </div>
+          </div>
+        </div>
       </DashboardSection>
 
       <DashboardSection

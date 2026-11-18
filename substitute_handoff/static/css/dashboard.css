@@ -176,7 +176,8 @@
 
 .dashboard-stats {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    /* Three or four cards fill the row; they wrap on narrow screens. */
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
     gap: 18px;
     margin-bottom: 39px;
 }
@@ -392,11 +393,6 @@
     }
 }
 
-@media (max-width: 1200px) {
-    .dashboard-stats {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
 
 @media (max-width: 1000px) {
     .dashboard-main {
@@ -470,67 +466,9 @@
     background: #fcebec;
 }
 
-/* Status badges for access codes (teacher list and substitute windows). */
-.teacher-access-status-unused,
-.teacher-access-status-scheduled,
 .sub-status-scheduled {
     background: #eaf1fd;
     color: #2e5e9e;
-}
-
-.teacher-access-status-expired,
-.teacher-access-status-revoked {
-    background: #edf0f4;
-    color: #687589;
-}
-
-/* Access-code list, copy, and share controls. */
-.access-code-list-title {
-    margin: 28px 0 12px;
-    font-size: 17px;
-}
-
-.access-code-text {
-    font-family: "SFMono-Regular", Menlo, Consolas, monospace;
-    letter-spacing: 1px;
-}
-
-.access-code-details {
-    margin: 8px 0 0;
-    color: var(--color-text-muted);
-    font-size: 13px;
-    line-height: 1.6;
-}
-
-.access-code-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 10px;
-}
-
-.access-share {
-    margin-top: 10px;
-}
-
-.access-share-form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.access-share-form input {
-    flex: 1 1 220px;
-    padding: 9px 12px;
-    border: 1px solid var(--color-border);
-    border-radius: 8px;
-    font: inherit;
-}
-
-.access-share-message {
-    margin: 8px 0 0;
-    color: #167348;
-    font-size: 13px;
 }
 
 .sub-class-shared {

@@ -15,6 +15,8 @@ describe("Access codes", () => {
 
     // Jordan generates a code for that class, sharing lesson plans only.
     cy.visit("/dashboard");
+    cy.get("[data-cy=manage-access-codes]").click();
+    cy.location("pathname").should("eq", "/access-codes");
     cy.get("[data-cy=open-access-form]").click();
     cy.get("[data-cy=code-class-checkbox]").each(($box) => {
       const wanted = $box.attr("data-class-name") === CLASS_NAME;
@@ -43,14 +45,19 @@ describe("Access codes", () => {
         cy.contains("[data-cy=content-card]", "Shared Plan").should("exist");
         cy.logout();
 
-        // Jordan revokes the code.
+        // Jordan revokes the code; it moves from Current to Past.
         cy.login(JORDAN);
-        cy.visit("/dashboard");
-        cy.get(`[data-cy=code-row][data-code=${code}]`)
+        cy.visit("/access-codes");
+        cy.get(`[data-cy=codes-current] [data-code=${code}]`)
+          .should("contain", "Active")
           .find("[data-cy=revoke-code]")
           .click();
-        cy.get("[role=alertdialog]").contains("button", "Revoke").click();
-        cy.get(`[data-cy=code-row][data-code=${code}]`).should(
+        cy.get("[data-cy=confirm]").click();
+        cy.get(`[data-cy=codes-current] [data-code=${code}]`).should(
+          "not.exist",
+        );
+        cy.get("[data-cy=codes-tab-past]").click();
+        cy.get(`[data-cy=codes-past] [data-code=${code}]`).should(
           "contain",
           "Revoked",
         );

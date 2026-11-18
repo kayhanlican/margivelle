@@ -10,9 +10,16 @@ import pathlib
 # Root of this application, useful if it doesn't occupy an entire domain
 APPLICATION_ROOT = "/"
 
-# Database file is var/substitute_handoff.sqlite3
+# Database file is var/substitute_handoff.sqlite3.  Set
+# SUBSTITUTE_HANDOFF_DATABASE to use another file, so end-to-end tests never
+# touch the development database.
 SUBSTITUTE_HANDOFF_ROOT = pathlib.Path(__file__).resolve().parent.parent
-DATABASE_FILENAME = SUBSTITUTE_HANDOFF_ROOT / "var" / "substitute_handoff.sqlite3"
+DATABASE_FILENAME = pathlib.Path(
+    os.environ.get(
+        "SUBSTITUTE_HANDOFF_DATABASE",
+        SUBSTITUTE_HANDOFF_ROOT / "var" / "substitute_handoff.sqlite3",
+    )
+)
 
 # Login sessions
 SESSION_LIFETIME_HOURS = 24

@@ -44,7 +44,7 @@ const KINDS = {
     path: "notes",
     idKey: "note_id",
     listKey: "notes",
-    label: "note",
+    label: "classroom note",
     nameOf: (item) => item.title,
   },
   student: {
@@ -67,7 +67,7 @@ const TABS = [
   { id: "overview", label: "Overview", icon: School },
   { id: "lesson", label: "Lesson Plans", icon: BookOpen },
   { id: "note", label: "Classroom Notes", icon: ClipboardList },
-  { id: "student", label: "Students", icon: Users },
+  { id: "student", label: "Students", title: "Student Roster", icon: Users },
   { id: "chart", label: "Seating Charts", icon: LayoutGrid },
 ];
 
@@ -231,6 +231,18 @@ export default function ClassroomPage() {
           </div>
         </section>
 
+        <section className="classroom-stats">
+          {TABS.slice(1).map(({ id, label, icon: Icon }) => (
+            <div className="classroom-stat-card" key={id}>
+              <div className="classroom-stat-icon">
+                <Icon size={23} />
+              </div>
+              <span>{label}</span>
+              <strong>{isShared(id) ? listOf(id).length : "—"}</strong>
+            </div>
+          ))}
+        </section>
+
         <nav className="classroom-tabs" aria-label="Classroom sections">
           {TABS.filter((tab) => tab.id === "overview" || isShared(tab.id)).map(
             ({ id, label, icon: Icon }) => (
@@ -260,7 +272,7 @@ export default function ClassroomPage() {
                 <p>Everything you need to know about this classroom.</p>
               </div>
               <div className="classroom-overview-grid">
-                {TABS.slice(1).map(({ id, label, icon: Icon }) => (
+                {TABS.slice(1).map(({ id, label, title, icon: Icon }) => (
                   <button
                     key={id}
                     type="button"
@@ -269,7 +281,7 @@ export default function ClassroomPage() {
                     disabled={!isShared(id)}
                   >
                     <Icon size={27} />
-                    <h3>{label}</h3>
+                    <h3>{title ?? label}</h3>
                     <p>{OVERVIEW_TEXT[id]}</p>
                     <span>
                       {isShared(id) ? (
@@ -350,7 +362,7 @@ export default function ClassroomPage() {
           message={
             deleting.kind === "classroom"
               ? `“${classroom.name}” and all of its lesson plans, notes, students, and seating charts will be deleted. This cannot be undone.`
-              : `“${KINDS[deleting.kind].nameOf(deleting.item)}” will be deleted. This cannot be undone.`
+              : `Are you sure you want to delete “${KINDS[deleting.kind].nameOf(deleting.item)}”? This action cannot be undone.`
           }
           onCancel={() => setDeleting(null)}
           onConfirm={confirmDelete}

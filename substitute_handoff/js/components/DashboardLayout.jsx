@@ -3,15 +3,18 @@ import { GraduationCap, LogOut, UserRound } from "lucide-react";
 
 import { apiRequest } from "../api.js";
 
-// Sidebar, top bar, and logout shared by the three dashboards.
-// navItems: [{ href: "#section-id", label, icon }]; each href must match an
-// id on the page.
+// Sidebar, top bar, and logout shared by the dashboards and the teacher's
+// access-code page.  navItems: [{ href, label, icon }], where href is a
+// "#section-id" on this page or a path such as "/access-codes".  activeHref
+// marks the current item (default: the first).
 export default function DashboardLayout({
   user,
   roleLabel,
   eyebrow,
+  title = `Welcome, ${user.fullname}!`,
   subtitle,
   navItems,
+  activeHref = navItems[0].href,
   children,
 }) {
   const [error, setError] = useState("");
@@ -36,11 +39,13 @@ export default function DashboardLayout({
         <div className="dashboard-sidebar-label">WORKSPACE</div>
 
         <nav className="dashboard-nav">
-          {navItems.map(({ href, label, icon: Icon }, index) => (
+          {navItems.map(({ href, label, icon: Icon }) => (
             <a
               key={href}
               href={href}
-              className={index === 0 ? "dashboard-nav-active" : undefined}
+              className={
+                href === activeHref ? "dashboard-nav-active" : undefined
+              }
             >
               <Icon size={19} />
               {label}
@@ -75,7 +80,7 @@ export default function DashboardLayout({
         <header className="dashboard-topbar">
           <div>
             <span className="dashboard-eyebrow">{eyebrow}</span>
-            <h1>Welcome, {user.fullname}!</h1>
+            <h1>{title}</h1>
             <p>{subtitle}</p>
           </div>
           <div className="dashboard-topbar-profile">

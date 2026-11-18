@@ -8,6 +8,7 @@ SPA_PATHS = [
     "/signup",
     "/request-account",
     "/dashboard",
+    "/access-codes",
     "/classes/23e00e8f-81f9-44a7-80c1-2a00bdefa507",
 ]
 

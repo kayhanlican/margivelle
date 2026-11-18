@@ -54,11 +54,17 @@ export default defineConfig({
       // cy.task() that execute arbitrary Node.js code.
       on("task", {
         // When a test runs cy.task("seedDb"), run `./bin/substitute_handoff_db reset`
+        // on var/cypress.sqlite3
         // from the directory Cypress was initially run in (the repository root).
         seedDb() {
           const executable = path.join(process.env.PWD, "bin/substitute_handoff_db");
+          // Reset the end-to-end database, never the development one.
           return execFile(executable, ["reset"], {
             cwd: process.env.PWD,
+            env: {
+              ...process.env,
+              SUBSTITUTE_HANDOFF_DATABASE: "var/cypress.sqlite3",
+            },
           });
         },
       });

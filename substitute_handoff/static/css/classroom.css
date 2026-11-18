@@ -481,9 +481,64 @@
     animation: classroom-rotate 1s linear infinite;
 }
 
+/* Category counts on the classroom page. */
+.classroom-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 30px;
+}
+
+.classroom-stat-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+}
+
+.classroom-stat-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    margin-bottom: 18px;
+    border-radius: 12px;
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.classroom-stat-card>span {
+    color: var(--color-text-muted);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.classroom-stat-card>strong {
+    margin-top: 6px;
+    font-size: 30px;
+    font-weight: 800;
+}
+
+@media (max-width: 900px) {
+    .classroom-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .classroom-stats {
+        gap: 10px;
+    }
+}
+
 @keyframes classroom-rotate {
     to {
         transform: rotate(360deg);
+    }
 }
 
 .classroom-heading-with-actions,

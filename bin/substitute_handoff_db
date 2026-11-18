@@ -1,8 +1,11 @@
 #!/bin/bash
-# substitute_handoffdb
+# substitute_handoff_db: create, destroy, or reset a database.
+# Uses $SUBSTITUTE_HANDOFF_DATABASE if set (tests use their own file).
 
 # Stop on errors
 set -Eeuo pipefail
+
+DB="${SUBSTITUTE_HANDOFF_DATABASE:-var/substitute_handoff.sqlite3}"
 
 # Sanity check command line options
 usage() {
@@ -17,24 +20,24 @@ fi
 # Parse argument. $1 is the first argument
 case $1 in
   "create")
-    if [ -f var/substitute_handoff.sqlite3 ]; then
+    if [ -f "$DB" ]; then
       echo "Error: database already exists"
       exit 1
     fi
-    mkdir -p var
-    sqlite3 var/substitute_handoff.sqlite3 < sql/schema.sql
-    sqlite3 var/substitute_handoff.sqlite3 < sql/data.sql
+    mkdir -p "$(dirname "$DB")"
+    sqlite3 "$DB" < sql/schema.sql
+    sqlite3 "$DB" < sql/data.sql
     ;;
 
   "destroy")
-    rm -f var/substitute_handoff.sqlite3
+    rm -f "$DB"
     ;;
 
   "reset")
-    rm -f var/substitute_handoff.sqlite3
-    mkdir -p var
-    sqlite3 var/substitute_handoff.sqlite3 < sql/schema.sql
-    sqlite3 var/substitute_handoff.sqlite3 < sql/data.sql
+    rm -f "$DB"
+    mkdir -p "$(dirname "$DB")"
+    sqlite3 "$DB" < sql/schema.sql
+    sqlite3 "$DB" < sql/data.sql
     ;;
 
   *)

@@ -183,9 +183,14 @@ export default function SeatingChartEditor({
 
             {selected && selected.row <= rows && selected.column <= columns && (
               <div className="classroom-seat-picker">
-                <h3>
-                  Row {selected.row}, Column {selected.column}
-                </h3>
+                <div>
+                  <h3>
+                    Row {selected.row}, Column {selected.column}
+                  </h3>
+                  <p>
+                    All students are available, including those already seated.
+                  </p>
+                </div>
                 <label>
                   Student
                   <select
@@ -266,7 +271,7 @@ export default function SeatingChartEditor({
             className="classroom-primary-button"
             disabled={saving || !validSize || outsideSeats.length > 0}
           >
-            {saving ? "Saving..." : "Save Chart"}
+            {saving ? "Saving..." : chart ? "Save Changes" : "Save Chart"}
           </button>
         </div>
       </form>

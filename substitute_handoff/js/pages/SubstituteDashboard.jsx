@@ -19,6 +19,7 @@ import DashboardLayout, {
   StatCard,
 } from "../components/DashboardLayout.jsx";
 import { formatDateTime } from "../dates.js";
+import { STATUS_LABELS } from "./access/accessCodes.js";
 
 const NAV_ITEMS = [
   { href: "#overview", label: "Dashboard", icon: LayoutDashboard },
@@ -273,7 +274,7 @@ function AccessWindow({ code }) {
           <span>{code.classes.length} classroom(s)</span>
         </div>
         <span className={`sub-window-status sub-status-${code.status}`}>
-          {code.status}
+          {STATUS_LABELS[code.status]}
         </span>
       </div>
 

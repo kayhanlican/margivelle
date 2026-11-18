@@ -50,7 +50,9 @@ This builds the frontend in watch mode and serves the app at
 
 Runs, in order: ESLint, Prettier, ruff (lint and format), pytest, a database
 reset, a webpack build, and the Cypress end-to-end tests (it starts its own
-server on port 8000, so stop any running server first). To run only the
+server on port 8000, so stop any running server first). The stylesheet
+checks in `tests/test_static.py` catch broken CSS that would otherwise fail
+silently in the browser. To run only the
 backend tests:
 
 ```bash
@@ -81,7 +83,7 @@ come only from seed data.
 
 ## Email
 
-Teachers can email an access code with **Share**. By default email is not
+Teachers manage codes on the **Substitute Access** page (`/access-codes`) and can email a code with **Share by Email**. By default email is not
 sent: it is logged by Flask and kept in `substitute_handoff.mail.SENT_EMAILS`.
 To send real email over SMTP with STARTTLS, set these before running:
 
@@ -125,7 +127,8 @@ substitute_handoff/
     dates.js, categories.js
     components/           DashboardLayout, Modal, ItemEditor, ConfirmDialog,
                           CopyButton, SiteHeader, AccountOptions
-    pages/                dashboards, access-code panel, login and signup
+    pages/                dashboards, login and signup
+    pages/access/         the teacher's access-code page (/access-codes)
     pages/classroom/      classroom page, content lists, seating charts
 tests/                    pytest suites and Cypress end-to-end tests
 ```
