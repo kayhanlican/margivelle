@@ -108,7 +108,7 @@ describe("Appearance and accessibility", () => {
     cy.contains("Saved.").should("exist");
     cy.get("body").should(($body) => {
       expect(getComputedStyle($body[0]).backgroundColor).to.equal(
-        "rgb(20, 21, 19)",
+        "rgb(20, 50, 41)",
       );
     });
   });

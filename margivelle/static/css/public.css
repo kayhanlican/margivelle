@@ -37,6 +37,14 @@
 
 .public-nav-anchor {
     margin-right: var(--space-4);
+    font-size: var(--text-base); /* 16px: the brand leads, the links follow */
+}
+
+/* Log in and Sign up, sized to sit beside the links. */
+.public-nav .btn {
+    min-height: 38px;
+    padding: 0 var(--space-4);
+    font-size: 0.9375rem;
 }
 
 .public-footer {
@@ -72,7 +80,7 @@
     font-size: clamp(2.6rem, 5.2vw, 4.75rem);
     font-weight: 400;
     line-height: 1.02;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.01em;
 }
 
 .hero-title em {
@@ -409,11 +417,13 @@
 
 .preview-date {
     display: grid;
-    color: var(--ink-3);
-    font-size: 0.625rem;
-    font-weight: 600;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
+    font-size: var(--text-sm);
+    color: var(--accent-text);
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
 }
 
 .preview-date strong {
@@ -510,7 +520,7 @@
     max-width: 640px;
     font-size: var(--text-2xl);
     font-weight: 400;
-    letter-spacing: -0.015em;
+    letter-spacing: 0;
 }
 
 .steps-row {
@@ -732,7 +742,7 @@
     font-family: var(--font-serif);
     font-size: clamp(2rem, 3.4vw, 2.75rem);
     line-height: 1.08;
-    letter-spacing: -0.02em;
+    letter-spacing: 0;
 }
 
 .auth-points {

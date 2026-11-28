@@ -280,6 +280,19 @@ export default function LandingPage() {
               One code, chosen classes, chosen information, a fixed window.
             </figcaption>
           </figure>
+          <p className="hero-note" aria-hidden="true">
+            <svg width="44" height="34" viewBox="0 0 44 34">
+              <path
+                d="M4 30C10 18 22 8 38 5M38 5l-8-2M38 5l-4 7"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            only what you choose
+          </p>
         </div>
       </section>
 
@@ -337,6 +350,9 @@ export default function LandingPage() {
         <SubstitutePreview />
       </section>
 
+      <p className="ornament" aria-hidden="true">
+        ⁂
+      </p>
       <section className="landing-section" id="how-it-works">
         <div className="landing-heading">
           <span className="eyebrow">How it works</span>
@@ -355,6 +371,9 @@ export default function LandingPage() {
         </ol>
       </section>
 
+      <p className="ornament" aria-hidden="true">
+        ⁂
+      </p>
       <section className="landing-section landing-split" id="questions">
         <div>
           <div className="landing-heading">

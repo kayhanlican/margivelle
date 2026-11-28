@@ -14,9 +14,13 @@ export function isCurrent(code) {
   return CURRENT_STATUSES.includes(code.status);
 }
 
+// Final states are shown as ink stamps (see motifs.css).
+const STAMPED = new Set(["revoked", "expired"]);
+
 export function Status({ status, label }) {
+  const stamp = STAMPED.has(status) ? " status--stamp" : "";
   return (
-    <span className={`status status--${status}`}>
+    <span className={`status status--${status}${stamp}`}>
       {label ?? STATUS_LABELS[status]}
     </span>
   );

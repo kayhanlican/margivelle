@@ -15,11 +15,12 @@
     color-scheme: light;
 
     /* Type families */
-    --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
-        sans-serif;
-    --font-serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia,
+    --font-sans: "Alegreya Sans", "Gill Sans", "Segoe UI", ui-sans-serif,
+        system-ui, sans-serif;
+    --font-serif: "Alegreya", "Iowan Old Style", "Palatino Linotype", Georgia,
         serif;
-    --font-mono: "Geist Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+    --font-mono: "Spline Sans Mono", ui-monospace, "SFMono-Regular", Menlo,
+        monospace;
 
     /* Surfaces: warm paper */
     --paper: #f5f3ee;
@@ -70,11 +71,11 @@
     --focus-ring: 0 0 0 3px rgba(31, 90, 76, 0.28);
 
     /* Type scale (rem, so the text-size preference scales everything) */
-    --text-xs: 0.75rem; /* 12 */
-    --text-sm: 0.8125rem; /* 13 */
-    --text-base: 0.9375rem; /* 15 */
-    --text-md: 1.0625rem; /* 17 */
-    --text-lg: 1.25rem; /* 20 */
+    --text-xs: 0.8125rem; /* 13 */
+    --text-sm: 0.875rem; /* 14 */
+    --text-base: 1rem; /* 16 */
+    --text-md: 1.125rem; /* 18 */
+    --text-lg: 1.3125rem; /* 21 */
     --text-xl: 1.625rem; /* 26 */
     --text-2xl: 2.125rem; /* 34 */
     --text-3xl: 2.875rem; /* 46 */
@@ -114,44 +115,45 @@
        with the viewport so wide screens keep comfortable margins. */
     --content-width: 1520px; /* includes the gutters */
     --reading-width: 780px;
-    --topbar-height: 68px;
+    --topbar-height: 80px;
     --page-gutter: clamp(24px, 4.5vw, 64px);
 }
 
 /*
- * Dark: a warm charcoal "night logbook", not an inversion.  Surfaces rise in
- * small tonal steps; borders carry structure; the pine fill deepens so light
- * text stays readable on it, while accent text turns a soft sage.
+ * Dark: deep emerald with gold, like the seal and an illuminated page,
+ * not an inversion.  Surfaces rise in
+ * small tonal steps; borders carry structure; buttons and links turn gold so
+ * they stand out on the green.
  */
 :root[data-theme="dark"] {
     color-scheme: dark;
 
-    --paper: #141513;
-    --paper-sunken: #0f100e;
-    --surface: #1b1c19;
-    --surface-hover: #22231f;
-    --topbar-bg: rgba(20, 21, 19, 0.88);
-    --backdrop: rgba(5, 6, 5, 0.66);
-    --skeleton-shine: #262722;
-    --dot: rgba(236, 235, 229, 0.06);
-    --board: #3a3c37;
+    --paper: #143229;
+    --paper-sunken: #0f2721;
+    --surface: #1a3c32;
+    --surface-hover: #21463a;
+    --topbar-bg: rgba(20, 50, 41, 0.9);
+    --backdrop: rgba(5, 16, 12, 0.66);
+    --skeleton-shine: #25493d;
+    --dot: rgba(240, 245, 236, 0.07);
+    --board: #2f5a4c;
     --board-text: #ecebe5;
 
-    --ink: #ecebe5;
-    --ink-2: #c8c7bf;
-    --ink-3: #9c9b92;
-    --ink-4: #6e6e67;
-    --ink-placeholder: #7f7f77;
+    --ink: #f6f2e7;
+    --ink-2: #dbe3da;
+    --ink-3: #a9c0b5;
+    --ink-4: #7d978b;
+    --ink-placeholder: #89a497;
 
-    --rule: #2b2c28;
-    --rule-strong: #3c3d38;
+    --rule: #2a5145;
+    --rule-strong: #386454;
 
-    --accent: #2f7563;
-    --accent-strong: #3a8571;
-    --accent-soft: #1b2b26;
-    --accent-text: #93cbb8;
-    --accent-border: #2d4a41;
-    --on-accent: #f5f7f4;
+    --accent: #d6a447;
+    --accent-strong: #e5b65c;
+    --accent-soft: #2f4630;
+    --accent-text: #f0c879;
+    --accent-border: #6a6b3c;
+    --on-accent: #1b2a22;
 
     --amber: #e0b064;
     --amber-soft: #2e2618;
@@ -162,10 +164,10 @@
     --danger-fill: #b3473a;
     --danger-fill-hover: #c4564a;
     --neutral: #a6aab0;
-    --neutral-soft: #2a2b27;
+    --neutral-soft: #1f4337;
 
-    --focus-color: #93cbb8;
-    --focus-ring: 0 0 0 3px rgba(147, 203, 184, 0.34);
+    --focus-color: #f0c879;
+    --focus-ring: 0 0 0 3px rgba(240, 200, 121, 0.38);
 
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.4),
@@ -218,6 +220,6 @@
 @media (max-width: 640px) {
     :root {
         --page-gutter: var(--space-4);
-        --topbar-height: 60px;
+        --topbar-height: 68px;
     }
 }
