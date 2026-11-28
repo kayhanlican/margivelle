@@ -80,6 +80,7 @@ def get_user_json(connection, user_id):
         "user_id": user["user_id"],
         "fullname": user["fullname"],
         "email": user["email"],
+        "email_verified": user["email_verified_at"] is not None,
         "role": user["role"],
         "school": school,
         "avatar_url": avatar_url(user["avatar_filename"]),
@@ -183,7 +184,13 @@ def create_account():
     except sqlite3.IntegrityError:
         flask.abort(409, description="Email already in use.")
 
-    response = flask.jsonify(get_user_json(connection, user_id))
+    # The account must verify its email before it can do anything else.
+    sent = margivelle.api.verification.start_verification(
+        connection, user_id, email, fullname
+    )
+    response = flask.jsonify(
+        {**get_user_json(connection, user_id), "verification_email_sent": sent}
+    )
     set_session_cookie(response, session_id)
     return response, 201
 
@@ -279,7 +286,7 @@ def logout():
 @margivelle.app.route("/api/v1/accounts/sessions/me", methods=["GET"])
 def get_current_user():
     """Return the logged-in user, or 401."""
-    user = require_login()
+    user = require_login(allow_unverified=True)
     connection = margivelle.model.get_db()
     return flask.jsonify(get_user_json(connection, user["user_id"])), 200
 
@@ -308,23 +315,30 @@ def update_profile():
 def change_email():
     """Change email after confirming the current password.
 
+    The new address must then be verified with a code, like at signup.
     email_changed_at stops the account from redeeming codes that were
     emailed to the new address before the change.  Both addresses get a
     security notice.
     """
-    user = require_login()
+    user = require_login(allow_unverified=True)
     data = read_json(("email", "current_password"), ("email", "current_password"))
     connection = margivelle.model.get_db()
     check_current_password(connection, user, data["current_password"])
     new_email = clean_email(data["email"])
     if new_email.lower() == user["email"].lower():
         flask.abort(400, description="That is already your email address.")
+    verification = margivelle.api.verification
+    if verification.sent_recently(connection, user["user_id"]):
+        flask.abort(429, description="Wait a minute before changing your email again.")
 
+    # The new address must be verified before the account can be used again.
     try:
         with connection:
             connection.execute(
                 """
-                UPDATE users SET email = ?, email_changed_at = CURRENT_TIMESTAMP
+                UPDATE users
+                SET email = ?, email_changed_at = CURRENT_TIMESTAMP,
+                    email_verified_at = NULL
                 WHERE user_id = ?
                 """,
                 (new_email, user["user_id"]),
@@ -335,7 +349,12 @@ def change_email():
     what = f"Your sign-in email was changed from {user['email']} to {new_email}."
     security_notice(user["email"], user["fullname"], what)
     security_notice(new_email, user["fullname"], what)
-    return flask.jsonify(get_user_json(connection, user["user_id"])), 200
+    sent = verification.start_verification(
+        connection, user["user_id"], new_email, user["fullname"]
+    )
+    return flask.jsonify(
+        {**get_user_json(connection, user["user_id"]), "verification_email_sent": sent}
+    ), 200
 
 
 @margivelle.app.route("/api/v1/accounts/me/password", methods=["POST"])
@@ -422,7 +441,7 @@ def sign_out_other_sessions():
 @margivelle.app.route("/api/v1/accounts/me/settings", methods=["PATCH"])
 def update_settings():
     """Change appearance, accessibility, notification, and privacy settings."""
-    user = require_login()
+    user = require_login(allow_unverified=True)
     data = read_json((*CHOICE_SETTINGS, *BOOLEAN_SETTINGS))
     values = {}
     for key, choices in CHOICE_SETTINGS.items():

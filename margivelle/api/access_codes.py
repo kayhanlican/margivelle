@@ -69,6 +69,16 @@ def code_status(code, now):
 # ---------------------------------------------------------------------------
 
 
+def class_label(classroom):
+    """Return a class name with its period, to tell sections apart.
+
+    Matches classLabel() in js/pages/access/accessCodes.js.
+    """
+    if classroom["period"] is None:
+        return classroom["name"]
+    return f"{classroom['name']} · Period {classroom['period']}"
+
+
 def classes_by_code(connection, code_ids):
     """Return {access_code_id: [class, ...]} for the given codes."""
     result = {code_id: [] for code_id in code_ids}
@@ -354,7 +364,7 @@ def share_access_code(access_code_id):
             to_email,
             code["code"],
             code["teacher_name"],
-            [classroom["name"] for classroom in classes],
+            [class_label(classroom) for classroom in classes],
             code["starts_at"],
             code["ends_at"],
         )

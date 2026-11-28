@@ -37,8 +37,19 @@ Cypress.Commands.add("addLessonPlan", (title) => {
   cy.contains("[data-cy=content-card]", title).should("exist");
 });
 
+// "YYYY-MM-DDTHH:MM" in local time, the value of a datetime-local input.
+function localInputValue(date) {
+  const pad = (number) => String(number).padStart(2, "0");
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
+}
+
 // In the open "New access code" dialog: choose one class and exactly the
-// given categories, keep the default window, and generate the code.
+// given categories, open the window now for a day, and generate the code.
+// (The default window depends on the time of day: after school hours it
+// starts tomorrow, so a code made in the evening would not work yet.)
 Cypress.Commands.add("generateCode", (className, categories) => {
   cy.get("[data-cy=code-class-checkbox]").each(($box) => {
     const wanted = $box.attr("data-class-name") === className;
@@ -56,6 +67,11 @@ Cypress.Commands.add("generateCode", (className, categories) => {
     });
   }
   cy.get("[data-cy=next-step]").click();
+  const now = new Date();
+  cy.get("#access-start").clear().type(localInputValue(now));
+  cy.get("#access-end")
+    .clear()
+    .type(localInputValue(new Date(now.getTime() + 24 * 3600 * 1000)));
   cy.get("[data-cy=next-step]").click();
   cy.get("[data-cy=generate-code]").click();
   cy.get("[data-cy=generated-code]").should("be.visible");

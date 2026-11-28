@@ -66,8 +66,8 @@ def set_session_cookie(response, session_id):
 def get_logged_in_user():
     """Return the logged-in user, or None.
 
-    Returns {user_id, fullname, email, role, school_id}.  An expired session
-    is deleted and treated as logged out.
+    Returns {user_id, fullname, email, role, school_id, email_verified_at}.
+    An expired session is deleted and treated as logged out.
     """
     session_id = flask.request.cookies.get("session_id")
     if session_id is None:
@@ -82,7 +82,8 @@ def get_logged_in_user():
             users.fullname,
             users.email,
             users.role,
-            users.school_id
+            users.school_id,
+            users.email_verified_at
         FROM sessions
         JOIN users ON users.user_id = sessions.user_id
         WHERE sessions.session_id = ?
@@ -103,11 +104,18 @@ def get_logged_in_user():
     return user
 
 
-def require_login():
-    """Return the logged-in user, or abort with 401."""
+def require_login(*, allow_unverified=False):
+    """Return the logged-in user, or abort with 401.
+
+    An account whose email is not verified yet is refused with 403, except
+    on the few routes that pass allow_unverified=True: reading the account,
+    verifying, changing the email, and saving appearance settings.
+    """
     user = get_logged_in_user()
     if user is None:
         flask.abort(401, description="Login required.")
+    if user["email_verified_at"] is None and not allow_unverified:
+        flask.abort(403, description="Verify your email address to use this feature.")
     return user
 
 

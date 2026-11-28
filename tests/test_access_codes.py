@@ -170,6 +170,21 @@ def test_share_sends_email_and_records_recipient(client, class_uuid):
     assert "Code Class" in sent[0]["body"]
 
 
+def test_share_email_lists_each_class_with_its_period(client):
+    """Two sections of one course can be told apart in the email."""
+    login(client, JORDAN)
+    math_7_sections = [
+        "23e00e8f-81f9-44a7-80c1-2a00bdefa507",
+        "f1c31b5c-9949-4cde-96ef-0a5e46588811",
+    ]
+    access_code_id = generate(client, math_7_sections).get_json()["access_code_id"]
+    assert share(client, access_code_id).status_code == 200
+    assert (
+        "Classes: Mathematics 7 · Period 1, Mathematics 7 · Period 3"
+        in margivelle.mail.SENT_EMAILS[-1]["body"]
+    )
+
+
 def test_share_again_replaces_recipient(client, class_uuid):
     """Sharing an unused code again stores the latest address."""
     access_code_id = generate(client, [class_uuid]).get_json()["access_code_id"]

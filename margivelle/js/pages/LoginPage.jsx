@@ -106,6 +106,8 @@ export default function LoginPage() {
           Substitute teacher? <Link to="/signup">Create an account</Link>
           <br />
           Teacher? <Link to="/request-account">Request access</Link>
+          <br />
+          Need help? <Link to="/support">Contact support</Link>
         </p>
       </div>
     </AuthLayout>

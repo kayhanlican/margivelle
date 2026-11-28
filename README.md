@@ -144,8 +144,10 @@ or `create` with a separate file). To work with a separate file, set
 
 ### Email
 
-By default nothing is sent: each message is printed to the server log, marked
-`[email suppressed]`. To deliver real email over SMTP with STARTTLS:
+Margivelle emails access codes, school access decisions, security notices,
+verification codes, and Contact Support messages. By default nothing is sent: each
+message is printed to the server log, marked `[email suppressed]` (in development,
+read verification codes there). To deliver real email over SMTP with STARTTLS:
 
 ```bash
 export MARGIVELLE_MAIL_SUPPRESS=0
@@ -153,11 +155,16 @@ export MARGIVELLE_MAIL_SERVER=smtp.example.com
 export MARGIVELLE_MAIL_PORT=587
 export MARGIVELLE_MAIL_USERNAME=you@example.com
 export MARGIVELLE_MAIL_PASSWORD='an app password'
-export MARGIVELLE_MAIL_SENDER=you@example.com
-export MARGIVELLE_BASE_URL=http://localhost:8000   # used for links in emails
+export MARGIVELLE_MAIL_SENDER='Margivelle <no-reply@example.com>'   # every email's From
+export MARGIVELLE_MAIL_REPLY_TO=support@example.com   # optional: where replies go
+export MARGIVELLE_SUPPORT_EMAIL=support@example.com   # receives Contact Support messages
+export MARGIVELLE_BASE_URL=http://localhost:8000      # used for links in emails
 ```
 
-Never commit credentials.
+New accounts, and accounts that change their email, must enter a six-digit code
+emailed to them before they can use Margivelle. Contact Support (`/support`) works
+with or without logging in; its emails reach `MARGIVELLE_SUPPORT_EMAIL` with Reply-To
+set to the person who wrote. Never commit credentials.
 
 ### HTTPS
 

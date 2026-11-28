@@ -25,6 +25,13 @@ export default function PublicLayout({ children, nav = true }) {
               <a className="nav-link public-nav-anchor" href="/#questions">
                 Questions
               </a>
+              <a
+                className="nav-link public-nav-anchor"
+                href="/#help"
+                data-cy="nav-help"
+              >
+                Help
+              </a>
               <Link className="btn btn--ghost" to="/login">
                 Log in
               </Link>
@@ -41,7 +48,10 @@ export default function PublicLayout({ children, nav = true }) {
           <Brand to="/" />
           <p className="muted">
             Built for EECS 497 at the University of Michigan. All student data
-            is fictional.
+            is fictional.{" "}
+            <Link to="/support" data-cy="footer-support">
+              Need help? Contact support
+            </Link>
           </p>
           <GuestThemeSwitch />
         </div>

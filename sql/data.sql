@@ -36,6 +36,10 @@ VALUES
     (9, 'Casey Morgan', 'casey.morgan@example.com', 'scrypt:32768:8:1$VxZraDGAmpOly6Pp$3a29c62d8f07f0e8ea1515bb5ce05fe561897d62f2823a617d653696a4bf5b58f21efd3454bdbba14cbfbe799facd7d058a3c2afe2dd121f050881a907ecad4d', 'teacher', NULL),
     (10, 'Drew Patel', 'drew.patel@example.com', 'scrypt:32768:8:1$VxZraDGAmpOly6Pp$3a29c62d8f07f0e8ea1515bb5ce05fe561897d62f2823a617d653696a4bf5b58f21efd3454bdbba14cbfbe799facd7d058a3c2afe2dd121f050881a907ecad4d', 'teacher', NULL);
 
+
+-- Every demo account has a verified email address.
+UPDATE users SET email_verified_at = '2026-01-01 00:00:00';
+
 -- Classes: Jordan's six, one for Riley (school 1), one for Sam (school 2)
 INSERT INTO classes (class_id, class_uuid, teacher_id, name, period, room)
 VALUES

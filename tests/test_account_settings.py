@@ -18,6 +18,7 @@ from conftest import (
     login,
     query_one,
     run_sql,
+    verify_email,
 )
 
 import margivelle
@@ -117,6 +118,7 @@ def test_email_change_cannot_claim_code_sent_earlier(client):
 
     login(client, TAYLOR)
     assert change_email(client, "free@example.com").status_code == 200
+    verify_email(client, "free@example.com")
     response = client.post("/api/v1/access-codes/redeem", json={"code": code})
     assert response.status_code == 403
     assert "changed your email" in response.get_json()["message"]
@@ -126,6 +128,7 @@ def test_code_shared_after_email_change_works(client):
     """A code emailed after the change is redeemable as usual."""
     login(client, TAYLOR)
     change_email(client, "taylor.new@example.com")
+    verify_email(client, "taylor.new@example.com")
     # The change happened an hour before the teacher shares the code.
     run_sql(
         "UPDATE users SET email_changed_at = ? WHERE email = ?",
@@ -432,6 +435,10 @@ def test_migration_preserves_existing_data(tmp_path):
     assert connection.execute(
         "SELECT DISTINCT theme, show_photo, failed_login_attempts FROM users"
     ).fetchall() == [("system", 1, 0)]
+    # Accounts that existed before email verification count as verified.
+    assert connection.execute(
+        "SELECT COUNT(*) FROM users WHERE email_verified_at IS NULL"
+    ).fetchone() == (0,)
     connection.execute(
         "INSERT INTO users (fullname, email, password_hash, role) "
         "VALUES ('T', 't@example.com', 'x', 'teacher')"

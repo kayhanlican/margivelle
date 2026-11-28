@@ -7,6 +7,7 @@ import { applyPreferences } from "../preferences.js";
 import AppShell from "./AppShell.jsx";
 import { LoadingRows, PageState } from "./Feedback.jsx";
 import SessionExpiredDialog from "./SessionExpiredDialog.jsx";
+import VerifyEmail from "./VerifyEmail.jsx";
 
 // Loads the logged-in user and renders children(user, onUserChange) inside
 // the app shell.  The account's saved appearance settings are applied once
@@ -65,7 +66,12 @@ export default function SignedIn({ roles, requireSchool = false, children }) {
   }
   return (
     <AppShell user={user} onUserChange={setData}>
-      {children(user, setData)}
+      {/* Until the email is verified, every page shows the verify screen. */}
+      {user.email_verified ? (
+        children(user, setData)
+      ) : (
+        <VerifyEmail user={user} onUserChange={setData} />
+      )}
       {sessionExpired && (
         <SessionExpiredDialog
           user={user}

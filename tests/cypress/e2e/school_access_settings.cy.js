@@ -28,6 +28,19 @@ describe("Teacher school access", () => {
     cy.get("input[name=confirm]").type("test-pass-123");
     cy.contains("button", "Create account").click();
 
+    // A new account verifies its email with the code before anything else.
+    cy.get("[data-cy=verify-email]").should(
+      "contain",
+      "quinn.avery@example.com",
+    );
+    cy.task("setVerificationCode", {
+      email: "quinn.avery@example.com",
+      code: "123456",
+    });
+    cy.get("[data-cy=verify-code]").type("123456");
+    cy.get("[data-cy=verify-submit]").click();
+    cy.get("[data-cy=verify-email]").should("not.exist");
+
     cy.get("[data-cy=send-request]").should("be.disabled");
     cy.contains("label.choice", "Arbor Creek")
       .find("[data-cy=school-option]")

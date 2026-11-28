@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ChevronDown,
+  LifeBuoy,
   LogOut,
   Monitor,
   Moon,
@@ -88,6 +89,14 @@ export default function UserMenu({ user, onUserChange }) {
             data-cy="menu-settings"
           >
             <Settings size={16} /> Settings
+          </Link>
+          <Link
+            className="menu-item"
+            to="/support"
+            onClick={close}
+            data-cy="menu-support"
+          >
+            <LifeBuoy size={16} /> Help &amp; support
           </Link>
           <div className="menu-section">
             <span className="menu-section-label">Theme</span>

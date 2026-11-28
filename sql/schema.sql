@@ -1,7 +1,7 @@
 PRAGMA foreign_keys = ON;
 
 -- Schema version for bin/margivelle_db migrate (see sql/migrations).
-PRAGMA user_version = 2;
+PRAGMA user_version = 3;
 
 -- A school. Teachers and administrators belong to exactly one school.
 CREATE TABLE schools (
@@ -23,6 +23,8 @@ CREATE TABLE schools (
 -- classes.  A class's school is its teacher's school.
 -- failed_code_attempts / last_failed_code_attempt_at limit wrong access codes;
 -- failed_login_attempts / last_failed_login_at limit wrong passwords.
+-- email_verified_at is set once the user enters the code emailed to them;
+-- until then the account can do little more than verify (see auth.py).
 -- email_changed_at blocks redeeming codes emailed before an email change.
 -- The remaining columns are the user's own settings.
 CREATE TABLE users (
@@ -37,6 +39,7 @@ CREATE TABLE users (
     failed_login_attempts INTEGER NOT NULL DEFAULT 0 CHECK (failed_login_attempts >= 0),
     last_failed_login_at DATETIME,
     email_changed_at DATETIME,
+    email_verified_at DATETIME,
     avatar_filename TEXT,
     theme TEXT NOT NULL DEFAULT 'system' CHECK (theme IN ('system', 'light', 'dark')),
     text_size TEXT NOT NULL DEFAULT 'default' CHECK (text_size IN ('default', 'large', 'xlarge')),
@@ -192,4 +195,30 @@ CREATE TABLE access_code_classes (
     PRIMARY KEY (access_code_id, class_id),
     FOREIGN KEY (access_code_id) REFERENCES access_codes(access_code_id) ON DELETE CASCADE,
     FOREIGN KEY (class_id) REFERENCES classes(class_id) ON DELETE CASCADE
+);
+
+-- The current email verification code for a user, stored only as a SHA-256
+-- hash.  email is the address it was sent to, so a code stops working if
+-- the address changes.  attempts counts wrong guesses.
+CREATE TABLE email_verifications (
+    user_id INTEGER PRIMARY KEY,
+    email TEXT NOT NULL COLLATE NOCASE,
+    code_hash TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    sent_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at DATETIME NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+-- Messages sent with the Contact Support form.  user_id is set when the
+-- sender was logged in.  Kept to limit how often the form can be used.
+CREATE TABLE support_requests (
+    support_request_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL COLLATE NOCASE,
+    subject TEXT NOT NULL,
+    message TEXT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE SET NULL
 );

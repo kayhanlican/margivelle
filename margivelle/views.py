@@ -7,6 +7,7 @@ import margivelle
 @margivelle.app.route("/login")
 @margivelle.app.route("/signup")
 @margivelle.app.route("/request-account")
+@margivelle.app.route("/support")
 @margivelle.app.route("/dashboard")
 @margivelle.app.route("/access-codes")
 @margivelle.app.route("/requests")

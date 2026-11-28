@@ -15,11 +15,18 @@ SENT_EMAILS = []
 SMTP_TIMEOUT_SECONDS = 10
 
 
-def send_email(to_email, subject, body):
-    """Send one plain-text email.  SMTP errors propagate to the caller."""
+def send_email(to_email, subject, body, reply_to=None):
+    """Send one plain-text email.  SMTP errors propagate to the caller.
+
+    Every email comes from MAIL_SENDER.  Replies go to reply_to if given,
+    otherwise to MAIL_REPLY_TO if it is set.
+    """
     config = margivelle.app.config
+    reply_to = reply_to or config["MAIL_REPLY_TO"] or None
     if config["MAIL_SUPPRESS"]:
-        SENT_EMAILS.append({"to": to_email, "subject": subject, "body": body})
+        SENT_EMAILS.append(
+            {"to": to_email, "subject": subject, "body": body, "reply_to": reply_to}
+        )
         margivelle.app.logger.info(
             "[email suppressed: MAIL_SUPPRESS is on] To: %s\nSubject: %s\n%s",
             to_email,
@@ -31,6 +38,8 @@ def send_email(to_email, subject, body):
     message = email.message.EmailMessage()
     message["From"] = config["MAIL_SENDER"]
     message["To"] = to_email
+    if reply_to:
+        message["Reply-To"] = reply_to
     message["Subject"] = subject
     message.set_content(body)
     with smtplib.SMTP(
@@ -82,3 +91,46 @@ def send_access_code_email(
         ]
     )
     margivelle.mail.send_email(to_email, subject, body)
+
+
+def send_verification_code_email(to_email, fullname, code, minutes):
+    """Email a six-digit code that confirms the address.  Errors propagate."""
+    subject = f"Your Margivelle verification code: {code}"
+    body = "\n".join(
+        [
+            f"Hi {fullname},",
+            "",
+            "Enter this code in Margivelle to verify your email address:",
+            "",
+            f"    {code}",
+            "",
+            f"The code expires in {minutes} minutes. If you didn't create a "
+            "Margivelle account or change your email, you can ignore this email.",
+            "",
+            f"Need help? Write to {margivelle.app.config['SUPPORT_EMAIL']}.",
+        ]
+    )
+    margivelle.mail.send_email(to_email, subject, body)
+
+
+def send_support_request_email(request):
+    """Forward a Contact Support message to the support address.
+
+    Reply-To is the person who wrote it, so support can simply reply.
+    request has name, email, subject, message, and account (a description
+    of the logged-in account, or None).
+    """
+    body = "\n".join(
+        [
+            f"From: {request['name']} <{request['email']}>",
+            f"Account: {request['account'] or 'not logged in'}",
+            "",
+            request["message"],
+        ]
+    )
+    margivelle.mail.send_email(
+        margivelle.app.config["SUPPORT_EMAIL"],
+        f"[Support] {request['subject']}",
+        body,
+        reply_to=request["email"],
+    )

@@ -4,6 +4,7 @@
 import { defineConfig } from "cypress";
 import { existsSync, rmSync } from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { execFile as execFileCallback } from "node:child_process";
 import { plugin as cypressGrepPlugin } from "@cypress/grep/plugin";
@@ -53,6 +54,20 @@ export default defineConfig({
       // The object methods passed into on("task", {}) are functions we can call using
       // cy.task() that execute arbitrary Node.js code.
       on("task", {
+        // Emails are not sent in tests, so replace a user's pending
+        // verification code with a known one (stored as its SHA-256 hash,
+        // like the server does) that the test can type in.
+        async setVerificationCode({ email, code }) {
+          const hash = createHash("sha256").update(code).digest("hex");
+          const quoted = email.replaceAll("'", "''");
+          await execFile("sqlite3", [
+            path.join(process.env.PWD, "var/cypress.sqlite3"),
+            `UPDATE email_verifications SET code_hash = '${hash}', attempts = 0 ` +
+              `WHERE user_id = (SELECT user_id FROM users WHERE email = '${quoted}');`,
+          ]);
+          return null;
+        },
+
         // When a test runs cy.task("seedDb"), run `./bin/margivelle_db reset`
         // on var/cypress.sqlite3
         // from the directory Cypress was initially run in (the repository root).

@@ -3,13 +3,30 @@ import {
   ArrowRight,
   CalendarClock,
   ChevronDown,
+  LifeBuoy,
   Lock,
+  Mail,
   MailCheck,
+  MapPin,
+  Phone,
   ShieldCheck,
 } from "lucide-react";
 
+import { useApiData } from "../api.js";
 import { LogoMark } from "../components/Logo.jsx";
 import PublicLayout from "../components/PublicLayout.jsx";
+
+// Contact details shown in the Help section at the bottom of the page.
+const SUPPORT_PHONE = {
+  display: "+1 (734) 277-8273",
+  href: "tel:+17342778273",
+};
+const SUPPORT_HOURS = "Monday to Friday, 8 a.m. to 5 p.m. Eastern";
+const OFFICE_ADDRESS = [
+  "Margivelle Support Office",
+  "418 Linden Hollow Road, Suite 200",
+  "Ann Arbor, MI 48104",
+];
 
 const ASSURANCES = [
   {
@@ -394,6 +411,68 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+
+      <HelpSection />
     </PublicLayout>
+  );
+}
+
+// "Help" in the header scrolls here: every way to reach support.
+function HelpSection() {
+  const support = useApiData("/api/v1/support");
+  const email = support.data?.email;
+
+  return (
+    <section className="landing-help" id="help" aria-labelledby="help-title">
+      <div className="landing-help-inner">
+        <div className="landing-heading">
+          <span className="eyebrow">Help</span>
+          <h2 className="landing-title" id="help-title">
+            Need help? We&apos;re here.
+          </h2>
+        </div>
+        <ul className="help-cards">
+          <li className="help-card">
+            <LifeBuoy size={20} aria-hidden="true" />
+            <h3>Contact support</h3>
+            <p>Send us a message and we&apos;ll reply by email.</p>
+            <Link
+              className="btn btn--primary"
+              to="/support"
+              data-cy="help-contact-support"
+            >
+              Contact support <ArrowRight size={16} />
+            </Link>
+          </li>
+          <li className="help-card">
+            <Mail size={20} aria-hidden="true" />
+            <h3>Email</h3>
+            <p>Write to us directly, any time.</p>
+            {email && (
+              <a href={`mailto:${email}`} data-cy="help-email">
+                {email}
+              </a>
+            )}
+          </li>
+          <li className="help-card">
+            <Phone size={20} aria-hidden="true" />
+            <h3>Phone</h3>
+            <p>{SUPPORT_HOURS}.</p>
+            <a href={SUPPORT_PHONE.href} data-cy="help-phone">
+              {SUPPORT_PHONE.display}
+            </a>
+          </li>
+          <li className="help-card">
+            <MapPin size={20} aria-hidden="true" />
+            <h3>Office</h3>
+            <address data-cy="help-address">
+              {OFFICE_ADDRESS.map((line) => (
+                <span key={line}>{line}</span>
+              ))}
+            </address>
+          </li>
+        </ul>
+      </div>
+    </section>
   );
 }

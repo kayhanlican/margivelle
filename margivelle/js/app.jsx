@@ -12,6 +12,7 @@ import LoginPage from "./pages/LoginPage.jsx";
 import RequestAccessPage from "./pages/RequestAccessPage.jsx";
 import SettingsPage from "./pages/settings/SettingsPage.jsx";
 import SubstituteSignup from "./pages/SubstituteSignup.jsx";
+import SupportPage from "./pages/SupportPage.jsx";
 
 function NotFound() {
   return (
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SubstituteSignup />} />
         <Route path="/request-account" element={<RequestAccessPage />} />
+        <Route path="/support" element={<SupportPage />} />
         <Route path="/dashboard" element={<DashboardRouter />} />
         <Route path="/access-codes" element={<AccessCodesPage />} />
         <Route path="/requests" element={<AccessRequestsPage />} />

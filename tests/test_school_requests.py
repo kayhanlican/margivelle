@@ -14,6 +14,7 @@ from conftest import (
     login,
     query_one,
     run_sql,
+    verify_email,
 )
 
 import margivelle
@@ -34,7 +35,7 @@ def signup_teacher(client, email="new.teacher@example.com"):
         },
     )
     assert response.status_code == 201
-    return response.get_json()
+    return verify_email(client, email)
 
 
 def request_school(client, school_id=ARBOR_CREEK, message="Room 114, grade 7."):
@@ -153,8 +154,8 @@ def test_email_failure_keeps_request(client, monkeypatch):
     def fail(*_args):
         raise smtplib.SMTPException("down")
 
-    monkeypatch.setattr(margivelle.mail, "send_email", fail)
     signup_teacher(client)
+    monkeypatch.setattr(margivelle.mail, "send_email", fail)
     response = request_school(client)
     assert response.status_code == 201
     count = query_one(

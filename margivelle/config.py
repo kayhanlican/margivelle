@@ -49,6 +49,22 @@ MAIL_PORT = int(os.environ.get("MARGIVELLE_MAIL_PORT", "587"))
 MAIL_USERNAME = os.environ.get("MARGIVELLE_MAIL_USERNAME", "")
 MAIL_PASSWORD = os.environ.get("MARGIVELLE_MAIL_PASSWORD", "")
 MAIL_SENDER = os.environ.get("MARGIVELLE_MAIL_SENDER", "")
+# Optional address that replies to any email should go to (for example the
+# support address, when MAIL_SENDER is a no-reply address).
+MAIL_REPLY_TO = os.environ.get("MARGIVELLE_MAIL_REPLY_TO", "")
+
+# Contact Support: where support requests are sent, and how often the form
+# may be used (per sender address, and in total) within an hour.
+SUPPORT_EMAIL = os.environ.get("MARGIVELLE_SUPPORT_EMAIL", "support@margivelle.com")
+SUPPORT_MAX_PER_EMAIL_PER_HOUR = 3
+SUPPORT_MAX_PER_HOUR = 30
+
+# Email verification: a six-digit code that expires after this many
+# minutes, is cancelled after this many wrong guesses, and can be resent
+# at most once per RESEND seconds.
+EMAIL_CODE_MINUTES = 15
+MAX_EMAIL_CODE_ATTEMPTS = 5
+EMAIL_CODE_RESEND_SECONDS = 60
 
 # Profile photos are stored as files, not in SQLite.  Uploads larger than
 # MAX_CONTENT_LENGTH are refused by Flask before they reach a route.  Set

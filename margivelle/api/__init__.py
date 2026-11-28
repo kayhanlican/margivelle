@@ -13,4 +13,6 @@ from margivelle.api import (
     common,
     school_requests,
     seating,
+    support,
+    verification,
 )

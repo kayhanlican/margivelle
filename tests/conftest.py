@@ -17,6 +17,7 @@ Seed facts tests may rely on (everything else is created by the tests):
 
 import datetime
 import pathlib
+import re
 import sqlite3
 
 import pytest
@@ -67,6 +68,26 @@ PAT = "pat.kim@example.com"
 AVERY = "avery.brooks@example.com"  # second Arbor Creek admin
 CASEY = "casey.morgan@example.com"  # teacher, pending request to Arbor Creek
 DREW = "drew.patel@example.com"  # teacher, rejected by Huron Valley
+
+
+def latest_code(email):
+    """Return the last verification code emailed to email (mail is captured)."""
+    for sent in reversed(margivelle.mail.SENT_EMAILS):
+        if (
+            sent["to"].lower() == email.lower()
+            and "verification code" in sent["subject"]
+        ):
+            return re.search(r"\b(\d{6})\b", sent["body"]).group(1)
+    raise AssertionError(f"No verification code was emailed to {email}")
+
+
+def verify_email(client, email):
+    """Verify the logged-in account with the code emailed to email."""
+    response = client.post(
+        "/api/v1/accounts/me/verify-email", json={"code": latest_code(email)}
+    )
+    assert response.status_code == 200
+    return response.get_json()
 
 
 def create_class(client, name="Test Class", period=None, room=None):
