@@ -120,39 +120,39 @@
 }
 
 /*
- * Dark: deep emerald with gold, like the seal and an illuminated page,
- * not an inversion.  Surfaces rise in
- * small tonal steps; borders carry structure; buttons and links turn gold so
- * they stand out on the green.
+ * Dark: near-black ink with gold buttons and sage accents, framing the
+ * emerald seal, not an inversion.  Surfaces rise in
+ * small tonal steps; borders carry structure; buttons turn gold and accent
+ * text turns a soft sage.
  */
 :root[data-theme="dark"] {
     color-scheme: dark;
 
-    --paper: #143229;
-    --paper-sunken: #0f2721;
-    --surface: #1a3c32;
-    --surface-hover: #21463a;
-    --topbar-bg: rgba(20, 50, 41, 0.9);
-    --backdrop: rgba(5, 16, 12, 0.66);
-    --skeleton-shine: #25493d;
-    --dot: rgba(240, 245, 236, 0.07);
-    --board: #2f5a4c;
+    --paper: #0e100f;
+    --paper-sunken: #0a0b0a;
+    --surface: #161917;
+    --surface-hover: #1c201d;
+    --topbar-bg: rgba(14, 16, 15, 0.9);
+    --backdrop: rgba(0, 0, 0, 0.7);
+    --skeleton-shine: #232724;
+    --dot: rgba(240, 245, 236, 0.06);
+    --board: #343a35;
     --board-text: #ecebe5;
 
-    --ink: #f6f2e7;
-    --ink-2: #dbe3da;
-    --ink-3: #a9c0b5;
-    --ink-4: #7d978b;
-    --ink-placeholder: #89a497;
+    --ink: #f7f6f1;
+    --ink-2: #e4e3dc;
+    --ink-3: #b8b8af;
+    --ink-4: #8a8a82;
+    --ink-placeholder: #8f8f87;
 
-    --rule: #2a5145;
-    --rule-strong: #386454;
+    --rule: #2a2f2b;
+    --rule-strong: #3e443f;
 
     --accent: #d6a447;
     --accent-strong: #e5b65c;
-    --accent-soft: #2f4630;
-    --accent-text: #f0c879;
-    --accent-border: #6a6b3c;
+    --accent-soft: #2a2616;
+    --accent-text: #b6e5d4;
+    --accent-border: #5c5432;
     --on-accent: #1b2a22;
 
     --amber: #e0b064;
@@ -164,7 +164,7 @@
     --danger-fill: #b3473a;
     --danger-fill-hover: #c4564a;
     --neutral: #a6aab0;
-    --neutral-soft: #1f4337;
+    --neutral-soft: #1d201e;
 
     --focus-color: #f0c879;
     --focus-ring: 0 0 0 3px rgba(240, 200, 121, 0.38);

@@ -358,11 +358,11 @@
 }
 
 .theme-preview--dark {
-    background: #143229;
+    background: #0e100f;
 }
 
 .theme-preview--system {
-    background: linear-gradient(105deg, #f5f3ee 50%, #143229 50%);
+    background: linear-gradient(105deg, #f5f3ee 50%, #0e100f 50%);
 }
 
 .theme-preview-bar {
