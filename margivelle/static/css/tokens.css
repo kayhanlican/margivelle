@@ -57,6 +57,9 @@
     /* Status */
     --amber: #87590f;
     --amber-soft: #f4e9d3;
+    /* Student monograms: lightness of the letters and of the disc. */
+    --monogram-ink: 30%;
+    --monogram-disc: 90%;
     --danger: #a3392a;
     --danger-strong: #862d20;
     --danger-soft: #f6e3de;
@@ -157,6 +160,8 @@
 
     --amber: #e0b064;
     --amber-soft: #2e2618;
+    --monogram-ink: 76%;
+    --monogram-disc: 20%;
     --danger: #ec8f7e;
     --danger-strong: #f4b3a6;
     --danger-soft: #34201c;

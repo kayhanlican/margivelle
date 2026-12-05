@@ -20,6 +20,46 @@ function stubSystemTheme(win, dark) {
 describe("Teacher school access", () => {
   beforeEach(() => cy.task("seedDb"));
 
+  it("leaving the verify page leaves no account behind", () => {
+    const signUp = () => {
+      cy.visit("/signup");
+      cy.get("input[name=fullname]").type("Robin Hale");
+      cy.get("input[name=email]").type("robin.hale@example.com");
+      cy.get("input[name=password]").type("test-pass-123");
+      cy.get("input[name=confirm]").type("test-pass-123");
+      cy.contains("button", "Create account").click();
+      cy.location("pathname").should("eq", "/signup/verify");
+      cy.get("[data-cy=verify-email]").should("exist");
+    };
+
+    // Quit the code step by going back.
+    signUp();
+    cy.go("back");
+    cy.location("pathname").should("eq", "/signup");
+
+    // The email and password lead nowhere: there is no account.
+    cy.visit("/login");
+    cy.get("input[name=email]").type("robin.hale@example.com");
+    cy.get("input[name=password]").type("test-pass-123");
+    cy.contains("button", "Log in").click();
+    cy.get(".form-error").should("contain", "No account uses this email");
+
+    // The verify page, opened again, has nothing to resume.
+    cy.visit("/signup/verify");
+    cy.location("pathname").should("eq", "/signup");
+
+    // The same details sign up again, and the code creates the account.
+    signUp();
+    cy.task("setVerificationCode", {
+      email: "robin.hale@example.com",
+      code: "123456",
+    });
+    cy.get("[data-cy=verify-code]").type("123456");
+    cy.get("[data-cy=verify-submit]").click();
+    cy.location("pathname").should("eq", "/dashboard");
+    cy.get(".user-button").should("exist");
+  });
+
   it("signs up, requests a school, and is approved by an admin", () => {
     cy.visit("/signup?role=teacher");
     cy.get("input[name=fullname]").type("Quinn Avery");
@@ -28,7 +68,9 @@ describe("Teacher school access", () => {
     cy.get("input[name=confirm]").type("test-pass-123");
     cy.contains("button", "Create account").click();
 
-    // A new account verifies its email with the code before anything else.
+    // No account exists until the emailed code is entered on its own page.
+    cy.location("pathname").should("eq", "/signup/verify");
+    cy.get(".user-button").should("not.exist");
     cy.get("[data-cy=verify-email]").should(
       "contain",
       "quinn.avery@example.com",

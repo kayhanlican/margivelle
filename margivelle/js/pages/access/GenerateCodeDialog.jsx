@@ -9,6 +9,7 @@ import { Notice } from "../../components/Feedback.jsx";
 import { formatWindow, toApiDateTime, toLocalInputValue } from "../../dates.js";
 import { classList } from "./accessCodes.js";
 import ShareForm from "./ShareForm.jsx";
+import { periodsLabel } from "../../schedule.js";
 
 const STEPS = ["Classes", "What to share", "When", "Review"];
 
@@ -279,7 +280,7 @@ export default function GenerateCodeDialog({ classes, onClose, onFinished }) {
                 </span>
               </span>
               <span className="choice-aside">
-                {classroom.period != null ? `Period ${classroom.period}` : ""}
+                {periodsLabel(classroom.meetings)}
               </span>
             </label>
           ))}

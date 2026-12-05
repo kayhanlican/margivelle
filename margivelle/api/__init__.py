@@ -11,8 +11,10 @@ from margivelle.api import (
     classes,
     classroom,
     common,
+    reports,
     school_requests,
     seating,
+    signup,
     support,
     verification,
 )

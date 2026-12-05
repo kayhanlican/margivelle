@@ -1,14 +1,26 @@
 import { useState } from "react";
 
+import { localDateKey } from "../dates.js";
+import { SUPPORT_NEEDS } from "../pages/classroom/students.js";
 import Dialog from "./Dialog.jsx";
+import MeetingsField, {
+  meetingsError,
+  meetingsToForm,
+  meetingsToPayload,
+} from "./MeetingsField.jsx";
 
 // Field-driven form for every simple item: a class, a lesson plan, a note,
-// or a student.  Blank optional fields become null and numbers are
-// converted.  Consecutive fields marked half share one row.
+// a student, or a substitute's report.  Blank optional fields become null
+// and numbers are converted.  Consecutive fields marked half share one row.
+// A field may give an initial value (initial, a function), a hint under
+// its label, and a textarea height (rows).  A "choices" field is a set of
+// checkboxes whose value is the list of checked options; a "meetings" field
+// is a class's weekly schedule (see MeetingsField).
 const ITEM_FORMS = {
   classroom: {
     title: "class",
-    description: "Students and substitutes see the name, period, and room.",
+    description:
+      "Substitutes see the name, room, and when and in which period the class meets.",
     fields: [
       {
         name: "name",
@@ -18,21 +30,12 @@ const ITEM_FORMS = {
         placeholder: "e.g., Mathematics 7",
       },
       {
-        name: "period",
-        label: "Period",
-        type: "number",
-        min: 1,
-        max: 20,
-        half: true,
-        placeholder: "e.g., 3",
-      },
-      {
         name: "room",
         label: "Room",
         maxLength: 100,
-        half: true,
         placeholder: "e.g., 201",
       },
+      { name: "meetings", type: "meetings" },
     ],
   },
   lesson: {
@@ -51,6 +54,7 @@ const ITEM_FORMS = {
         label: "Lesson date",
         type: "date",
         required: true,
+        initial: () => localDateKey(),
       },
       {
         name: "content",
@@ -84,9 +88,64 @@ const ITEM_FORMS = {
       },
     ],
   },
+  report: {
+    title: "report",
+    submitLabel: "Send report",
+    description:
+      "The teacher reads this when they're back, and gets it by email now.",
+    fields: [
+      {
+        name: "report_date",
+        label: "Class date",
+        type: "date",
+        required: true,
+        initial: () => localDateKey(),
+      },
+      {
+        name: "summary",
+        label: "How did class go?",
+        type: "textarea",
+        required: true,
+        rows: 4,
+        maxLength: 10000,
+        placeholder:
+          "e.g., A calm, focused period. Most students finished the worksheet.",
+      },
+      {
+        name: "covered",
+        label: "What you covered",
+        type: "textarea",
+        rows: 3,
+        maxLength: 10000,
+        hint: "Where you got to in the plan, and anything left undone.",
+        placeholder:
+          "e.g., Warm-up and pages 42–43. We didn't get to the quiz.",
+      },
+      {
+        name: "student_notes",
+        label: "Students to know about",
+        type: "textarea",
+        rows: 3,
+        maxLength: 10000,
+        hint: "Absences, someone who helped, or behavior to follow up on.",
+        placeholder:
+          "e.g., Absent: Ava R. Liam was a great help with handouts.",
+      },
+      {
+        name: "follow_up",
+        label: "For the teacher to follow up",
+        type: "textarea",
+        rows: 3,
+        maxLength: 10000,
+        hint: "Anything that needs their attention when they're back.",
+        placeholder: "e.g., Two students asked to retake Friday's quiz.",
+      },
+    ],
+  },
   student: {
     title: "student",
-    description: "Students belong to this class only.",
+    description:
+      "Students belong to this class only. Substitutes who can see your roster see their notes and support.",
     fields: [
       {
         name: "fullname",
@@ -95,6 +154,33 @@ const ITEM_FORMS = {
         maxLength: 200,
         placeholder: "e.g., Ava Robinson",
       },
+      {
+        name: "note",
+        label: "Notes",
+        type: "textarea",
+        rows: 3,
+        maxLength: 10000,
+        hint: "Anything a substitute should know about this student.",
+        placeholder:
+          "e.g., Sits near the door. Great at handing out materials; likes to answer first.",
+      },
+      {
+        name: "support_needs",
+        label: "Support needs",
+        type: "choices",
+        options: SUPPORT_NEEDS,
+        hint: "If the student has any. Each one shows on their card as the icon beside it.",
+      },
+      {
+        name: "support_note",
+        label: "How to support them",
+        type: "textarea",
+        rows: 3,
+        maxLength: 10000,
+        hint: "Accommodations, and what to do if something comes up.",
+        placeholder:
+          "e.g., Peanut allergy: EpiPen in the top desk drawer. Extra time on quizzes.",
+      },
     ],
   },
 };
@@ -102,6 +188,14 @@ const ITEM_FORMS = {
 function toPayload(fields, values) {
   const payload = {};
   for (const field of fields) {
+    if (field.type === "choices") {
+      payload[field.name] = values[field.name];
+      continue;
+    }
+    if (field.type === "meetings") {
+      payload[field.name] = meetingsToPayload(values[field.name]);
+      continue;
+    }
     const value = values[field.name].trim();
     if (field.type === "number") {
       payload[field.name] = value === "" ? null : Number(value);
@@ -131,7 +225,11 @@ export default function ItemEditor({ kind, item, onClose, onSave }) {
     Object.fromEntries(
       form.fields.map((field) => [
         field.name,
-        String(item?.[field.name] ?? ""),
+        field.type === "choices"
+          ? (item?.[field.name] ?? [])
+          : field.type === "meetings"
+            ? meetingsToForm(item?.[field.name])
+            : String(item?.[field.name] ?? field.initial?.() ?? ""),
       ]),
     ),
   );
@@ -140,6 +238,12 @@ export default function ItemEditor({ kind, item, onClose, onSave }) {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    const meetingsField = form.fields.find(({ type }) => type === "meetings");
+    const invalid = meetingsField && meetingsError(values[meetingsField.name]);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -150,7 +254,64 @@ export default function ItemEditor({ kind, item, onClose, onSave }) {
     }
   }
 
+  function toggleChoice(name, value, checked) {
+    setValues((previous) => ({
+      ...previous,
+      [name]: checked
+        ? [...previous[name], value]
+        : previous[name].filter((item) => item !== value),
+    }));
+  }
+
+  function renderChoices(field) {
+    return (
+      <fieldset className="choice-group" key={field.name}>
+        <legend className="field-label">
+          {field.label}
+          <span className="field-optional">Optional</span>
+        </legend>
+        {field.hint && <span className="field-hint">{field.hint}</span>}
+        <div className="choice-grid">
+          {field.options.map((option) => (
+            <label className="choice" key={option.value}>
+              <input
+                type="checkbox"
+                name={field.name}
+                value={option.value}
+                checked={values[field.name].includes(option.value)}
+                disabled={saving}
+                onChange={(event) =>
+                  toggleChoice(field.name, option.value, event.target.checked)
+                }
+              />
+              {option.icon && (
+                // The same icon the option shows on a card.
+                <span className="need-icon" aria-hidden="true">
+                  <option.icon size={14} />
+                </span>
+              )}
+              <span className="choice-text">{option.label}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    );
+  }
+
   function renderField(field) {
+    if (field.type === "choices") return renderChoices(field);
+    if (field.type === "meetings") {
+      return (
+        <MeetingsField
+          key={field.name}
+          value={values[field.name]}
+          disabled={saving}
+          onChange={(meetings) =>
+            setValues((previous) => ({ ...previous, [field.name]: meetings }))
+          }
+        />
+      );
+    }
     const id = `item-${field.name}`;
     const props = {
       id,
@@ -172,8 +333,9 @@ export default function ItemEditor({ kind, item, onClose, onSave }) {
           {field.label}
           {!field.required && <span className="field-optional">Optional</span>}
         </label>
+        {field.hint && <span className="field-hint">{field.hint}</span>}
         {field.type === "textarea" ? (
-          <textarea className="textarea" rows={8} {...props} />
+          <textarea className="textarea" rows={field.rows ?? 8} {...props} />
         ) : (
           <input
             className="input"
@@ -210,7 +372,11 @@ export default function ItemEditor({ kind, item, onClose, onSave }) {
             disabled={saving}
             data-cy="item-editor-save"
           >
-            {saving ? "Saving…" : item ? "Save changes" : `Add ${form.title}`}
+            {saving
+              ? "Saving…"
+              : item
+                ? "Save changes"
+                : (form.submitLabel ?? `Add ${form.title}`)}
           </button>
         </>
       }

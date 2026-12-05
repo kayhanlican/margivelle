@@ -25,32 +25,205 @@
 /* ------------------------------------------------------ Class register */
 
 .register-row {
-    grid-template-columns: 72px minmax(0, 1fr) 110px 90px 20px;
+    grid-template-columns: minmax(0, 1fr) 110px 90px 20px;
     gap: var(--space-5);
 }
 
 .register-row--substitute {
-    grid-template-columns: 72px minmax(0, 1fr) auto 20px;
+    grid-template-columns: minmax(0, 1fr) auto 20px;
 }
 
-.register-period {
+/* The week: a calendar (days across, hours down) or a list by day. */
+.week-schedule {
     display: grid;
+    justify-items: start;
+    gap: var(--space-4);
+}
+
+.week-schedule > * {
+    justify-self: stretch;
+}
+
+.week-schedule > .segmented {
+    justify-self: start;
+}
+
+.calendar-scroll {
+    overflow-x: auto;
+}
+
+/* Time down the side (one --hour of height per hour), days across. */
+.calendar {
+    display: grid;
+    grid-template-columns: 64px repeat(5, minmax(120px, 1fr));
+    min-width: 720px;
+}
+
+.calendar-day-head {
+    padding: var(--space-2) var(--space-2);
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+}
+
+.calendar-today {
+    background: var(--accent-soft);
+}
+
+.calendar-day-head.calendar-today {
+    color: var(--accent);
+}
+
+.calendar-untimed-label {
+    padding: var(--space-2) var(--space-2) var(--space-2) 0;
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+}
+
+.calendar-untimed {
+    display: grid;
+    align-content: start;
+    gap: 4px;
+    padding: 4px 3px;
+    border-bottom: 1px solid var(--rule);
+}
+
+.calendar-hours {
+    position: relative;
+}
+
+.calendar-hour {
+    position: absolute;
+    right: var(--space-2);
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    line-height: 1;
+    transform: translateY(-50%);
+    white-space: nowrap;
+}
+
+.calendar-hour:first-child {
+    transform: none;
+}
+
+.calendar-column {
+    position: relative;
+    border-left: 1px solid var(--rule);
+    background-image: repeating-linear-gradient(
+        to bottom,
+        var(--rule) 0 1px,
+        transparent 1px var(--hour)
+    );
+}
+
+.calendar-class {
+    display: grid;
+    align-content: start;
+    gap: 1px;
+    overflow: hidden;
+    padding: 4px 8px;
+    border-left: 3px solid hsl(var(--hue) 45% var(--monogram-ink));
+    border-radius: var(--radius-sm);
+    background: hsl(var(--hue) 32% var(--monogram-disc));
+    color: hsl(var(--hue) 38% var(--monogram-ink));
+    text-decoration: none;
+    transition:
+        background-color var(--duration-fast) var(--ease),
+        box-shadow var(--duration-fast) var(--ease),
+        transform var(--duration-fast) var(--ease);
+}
+
+.calendar-column .calendar-class {
+    position: absolute;
+    margin-top: 1px;
+}
+
+/* Hovering a class lifts it slightly and lightens it; no underline. */
+.calendar-class:hover,
+.calendar-class:focus-visible {
+    z-index: 1;
+    outline: none;
+    background: hsl(var(--hue) 36% calc(var(--monogram-disc) + 5%));
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
+    text-decoration: none;
+    transform: scale(1.03);
+}
+
+.calendar-class:focus-visible {
+    box-shadow:
+        0 4px 14px rgb(0 0 0 / 0.22),
+        var(--focus-ring);
+}
+
+.calendar-class-name {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.calendar-class-time,
+.calendar-class-meta {
+    font-size: var(--text-xs);
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.calendar-class-meta {
+    opacity: 0.8;
+}
+
+/* A short class shows its name and time on one line. */
+.calendar-class--short {
+    grid-auto-flow: column;
+    justify-content: start;
+    align-items: center;
+    gap: var(--space-2);
+    padding-block: 2px;
+}
+
+.calendar-class--compact .calendar-class-meta {
+    display: none;
+}
+
+.schedule-days {
+    display: grid;
+    gap: var(--space-5);
+}
+
+.schedule-day-title {
+    margin: 0 0 var(--space-2);
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.schedule-row {
+    grid-template-columns: 170px minmax(0, 1fr) auto;
+    gap: var(--space-4);
+    border-left: 3px solid hsl(var(--hue) 45% var(--monogram-ink));
+    padding-left: var(--space-3);
+}
+
+.schedule-row-time {
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+}
+
+.schedule-row-name {
     color: var(--ink);
     font-family: var(--font-serif);
-    font-size: var(--text-2xl);
-    font-variant-numeric: lining-nums;
-    line-height: 1;
+    font-size: var(--text-lg);
 }
 
-.register-period-label {
-    margin-bottom: 4px;
+.schedule-row-room {
+    color: var(--ink-3);
     font-size: var(--text-sm);
-    color: var(--accent-text);
-    font-family: var(--font-serif);
-    font-style: italic;
-    font-weight: 500;
-    letter-spacing: 0;
-    text-transform: none;
 }
 
 .register-main {
@@ -67,8 +240,47 @@
 }
 
 .register-sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px var(--space-4);
     color: var(--ink-3);
     font-size: var(--text-sm);
+}
+
+/* When a class meets: Mo-Su with the meeting days lit, then the times. */
+.class-schedule {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.week-strip {
+    display: inline-flex;
+    gap: 2px;
+}
+
+.week-day {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 20px;
+    border-radius: 4px;
+    color: var(--ink-4);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    opacity: 0.45;
+}
+
+.week-day--on {
+    background: var(--accent-soft);
+    color: var(--accent);
+    opacity: 1;
+}
+
+.class-schedule-time {
+    white-space: nowrap;
 }
 
 .register-main .tag-list {
@@ -402,7 +614,7 @@
 @media (max-width: 640px) {
     .register-row,
     .register-row--substitute {
-        grid-template-columns: 52px minmax(0, 1fr) 20px;
+        grid-template-columns: minmax(0, 1fr) 20px;
         gap: var(--space-4);
     }
 

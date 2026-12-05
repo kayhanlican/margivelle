@@ -1,7 +1,7 @@
 PRAGMA foreign_keys = ON;
 
 -- Schema version for bin/margivelle_db migrate (see sql/migrations).
-PRAGMA user_version = 3;
+PRAGMA user_version = 8;
 
 -- A school. Teachers and administrators belong to exactly one school.
 CREATE TABLE schools (
@@ -91,18 +91,42 @@ CREATE TABLE classes (
     class_uuid TEXT NOT NULL UNIQUE,
     teacher_id INTEGER NOT NULL,
     name TEXT NOT NULL,
-    period INTEGER CHECK (period IS NULL OR (period >= 1 AND period <= 20)),
     room TEXT,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (teacher_id) REFERENCES users(user_id)
 );
 
+-- When a class meets: one row per weekday (Monday to Friday), each with
+-- its own period and its own start and end time ("HH:MM", 24-hour, local to
+-- the school), since a class can be in a different period on different
+-- days.  All three are optional; both times are set or neither is.
+CREATE TABLE class_meetings (
+    class_id INTEGER NOT NULL,
+    weekday TEXT NOT NULL
+        CHECK (weekday IN ('mon', 'tue', 'wed', 'thu', 'fri')),
+    period INTEGER CHECK (period IS NULL OR (period >= 1 AND period <= 20)),
+    start_time TEXT,
+    end_time TEXT,
+    PRIMARY KEY (class_id, weekday),
+    CHECK ((start_time IS NULL) = (end_time IS NULL)),
+    CHECK (start_time IS NULL OR end_time > start_time),
+    FOREIGN KEY (class_id) REFERENCES classes(class_id) ON DELETE CASCADE
+);
+
 -- A student on one class's roster. The same real student in two classes
 -- is two rows; nothing in the current scope links them.
+-- support_needs lists the kinds of support the student needs (a comma-
+-- separated subset of plan, medical, behavior, language, learning; see
+-- classroom.SUPPORT_NEEDS), support_note says what to do about them, and
+-- note is anything else a substitute should know.  They are shared with
+-- the roster.
 CREATE TABLE students (
     student_id INTEGER PRIMARY KEY AUTOINCREMENT,
     class_id INTEGER NOT NULL,
     fullname TEXT NOT NULL,
+    support_needs TEXT NOT NULL DEFAULT '',
+    support_note TEXT,
+    note TEXT,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (class_id) REFERENCES classes(class_id) ON DELETE CASCADE
 );
@@ -129,6 +153,31 @@ CREATE TABLE classroom_notes (
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (class_id) REFERENCES classes(class_id) ON DELETE CASCADE
 );
+
+-- A substitute's report to the teacher about one class meeting: how it
+-- went, what was covered, students worth knowing about, and anything to
+-- follow up.  Only a substitute with access to the class can write one, and
+-- only the class's teacher (and the author, while their access lasts) can
+-- read it.  author_name is kept if the substitute's account is deleted.
+-- read_at is when the teacher first opened it.
+CREATE TABLE class_reports (
+    report_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    class_id INTEGER NOT NULL,
+    author_id INTEGER,
+    author_name TEXT NOT NULL,
+    report_date DATE NOT NULL,
+    summary TEXT NOT NULL,
+    covered TEXT,
+    student_notes TEXT,
+    follow_up TEXT,
+    read_at DATETIME,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (class_id) REFERENCES classes(class_id) ON DELETE CASCADE,
+    FOREIGN KEY (author_id) REFERENCES users(user_id) ON DELETE SET NULL
+);
+
+CREATE INDEX class_reports_by_class ON class_reports (class_id, report_date);
 
 -- A seating grid. Empty seats have no row in seating_assignments.
 CREATE TABLE seating_charts (
@@ -208,6 +257,24 @@ CREATE TABLE email_verifications (
     sent_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     expires_at DATETIME NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+-- A signup waiting for its emailed code.  It becomes a row in users only
+-- when the code is entered, so an unverified address never has an account.
+-- token_hash identifies the browser that signed up (a cookie holds the
+-- token); the code and token are stored only as SHA-256 hashes.
+CREATE TABLE pending_signups (
+    pending_signup_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    token_hash TEXT NOT NULL UNIQUE,
+    fullname TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('substitute', 'teacher')),
+    code_hash TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    sent_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Messages sent with the Contact Support form.  user_id is set when the

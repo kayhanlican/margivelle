@@ -55,8 +55,8 @@ def test_logged_in_request_uses_the_account(client):
     assert "teacher account #1" in sent["body"]
 
 
-def test_unverified_account_can_ask_for_help(client):
-    """Someone stuck verifying can still contact support."""
+def test_pending_signup_can_ask_for_help(client):
+    """Someone waiting for their signup code can still contact support."""
     client.post(
         "/api/v1/accounts",
         json={
@@ -64,6 +64,18 @@ def test_unverified_account_can_ask_for_help(client):
             "email": "stuck@example.com",
             "password": "longpassword",
         },
+    )
+    # Not logged in yet, so they give a name and email like any visitor.
+    assert send(client, email="stuck@example.com").status_code == 204
+    assert "not logged in" in last_email()["body"]
+
+
+def test_unverified_new_address_can_ask_for_help(client):
+    """An account confirming a changed address can still contact support."""
+    login(client, JORDAN)
+    client.post(
+        "/api/v1/accounts/me/email",
+        json={"email": "jordan.new@example.com", "current_password": "password123"},
     )
     assert client.post(SUPPORT, json=MESSAGE).status_code == 204
     assert "email not verified yet" in last_email()["body"]

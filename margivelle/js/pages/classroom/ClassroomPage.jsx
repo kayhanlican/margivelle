@@ -4,9 +4,12 @@ import {
   ArrowRight,
   BookOpen,
   ClipboardList,
+  Clock,
   DoorClosed,
+  HeartHandshake,
   Eye,
   LayoutGrid,
+  MessageSquareText,
   MoreHorizontal,
   Pencil,
   School,
@@ -27,12 +30,18 @@ import Menu from "../../components/Menu.jsx";
 import PageHeader from "../../components/PageHeader.jsx";
 import SignedIn from "../../components/SignedIn.jsx";
 import { formatDate, localDateKey } from "../../dates.js";
+import { TodaysMeeting, WeekTable } from "../../components/ClassSchedule.jsx";
+import { periodsLabel } from "../../schedule.js";
 import {
   LessonPlanList,
+  NeedTags,
   NoteList,
   NotShared,
   StudentRoster,
 } from "./ContentSections.jsx";
+import { needsSupport } from "./students.js";
+import { ReportList, reportName } from "./Reports.jsx";
+import { StudentDialog } from "./StudentCards.jsx";
 import SeatingChartEditor from "./SeatingChartEditor.jsx";
 import SeatingChartSection from "./SeatingChartSection.jsx";
 
@@ -67,6 +76,13 @@ const KINDS = {
     label: "seating chart",
     nameOf: (item) => item.name,
   },
+  report: {
+    path: "reports",
+    idKey: "report_id",
+    listKey: "reports",
+    label: "report",
+    nameOf: reportName,
+  },
 };
 
 const TABS = [
@@ -75,6 +91,7 @@ const TABS = [
   { id: "note", label: "Notes" },
   { id: "student", label: "Roster" },
   { id: "chart", label: "Seating" },
+  { id: "report", label: "Reports" },
 ];
 
 export default function ClassroomPage() {
@@ -94,6 +111,8 @@ function Classroom({ user }) {
   const [editing, setEditing] = useState(null);
   // deleting: {kind, item}; kind "classroom" deletes the class.
   const [deleting, setDeleting] = useState(null);
+  // The student whose details are open (from a card or a seat).
+  const [viewingId, setViewingId] = useState(null);
 
   const backLabel = user.role === "teacher" ? "Classes" : "Classrooms";
 
@@ -116,11 +135,28 @@ function Classroom({ user }) {
 
   const classroom = data.class;
   const canEdit = data.can_edit;
+  // The teacher reads substitute reports; a substitute writes them.
+  const isTeacher = canEdit;
+  const unreadReports = isTeacher
+    ? data.reports.filter((report) => !report.read)
+    : [];
   const listOf = (kind) => data[KINDS[kind].listKey];
+  const viewing = data.students?.find(
+    (student) => student.student_id === viewingId,
+  );
   const isShared = (kind) => listOf(kind) !== undefined;
   const visibleTabs = TABS.filter(
     ({ id }) => id === "overview" || isShared(id),
   );
+
+  // Opening the reports marks them read for the teacher.  The list keeps
+  // its "New" marks until the next load, so they can still be told apart.
+  function openTab(id) {
+    setTab(id);
+    if (id === "report" && unreadReports.length > 0) {
+      apiRequest(`${baseUrl}/reports/read`, { method: "POST" }).catch(() => {});
+    }
+  }
 
   function itemUrl(kind, item) {
     const { path, idKey } = KINDS[kind];
@@ -133,6 +169,8 @@ function Classroom({ user }) {
     const method = kind === "classroom" || item ? "PATCH" : "POST";
     const saved = await apiRequest(url, { method, body: payload });
     if (kind === "chart") setSelectedChartId(saved.seating_chart_id);
+    // A substitute sees the report they just sent.
+    if (kind === "report") setTab("report");
     setEditing(null);
     reload();
   }
@@ -157,10 +195,7 @@ function Classroom({ user }) {
     onDelete: (item) => setDeleting({ kind, item }),
   });
 
-  const eyebrow = [
-    classroom.period != null && `Period ${classroom.period}`,
-    classroom.room,
-  ]
+  const eyebrow = [periodsLabel(classroom.meetings), classroom.room]
     .filter(Boolean)
     .join(" · ");
 
@@ -177,6 +212,9 @@ function Classroom({ user }) {
             </span>
             <span>
               <School size={14} /> {classroom.school_name}
+            </span>
+            <span data-cy="class-schedule">
+              <Clock size={14} /> <TodaysMeeting classroom={classroom} />
             </span>
             {!canEdit && (
               <span className="tag tag--accent">
@@ -230,7 +268,7 @@ function Classroom({ user }) {
             aria-selected={tab === id}
             aria-controls="class-panel"
             className="tab"
-            onClick={() => setTab(id)}
+            onClick={() => openTab(id)}
             data-cy={`tab-${id}`}
           >
             {label}
@@ -248,12 +286,21 @@ function Classroom({ user }) {
         className="tab-panel"
       >
         {tab === "overview" && (
-          <Overview data={data} isShared={isShared} onOpen={setTab} />
+          <Overview
+            classroom={classroom}
+            data={data}
+            isShared={isShared}
+            onOpen={openTab}
+            isTeacher={isTeacher}
+            unreadReports={unreadReports}
+            onWriteReport={() => setEditing({ kind: "report", item: null })}
+          />
         )}
         {tab === "lesson" &&
           (isShared("lesson") ? (
             <LessonPlanList
               plans={data.lesson_plans}
+              classroom={classroom}
               {...listProps("lesson")}
             />
           ) : (
@@ -267,14 +314,28 @@ function Classroom({ user }) {
           ))}
         {tab === "student" &&
           (isShared("student") ? (
-            <StudentRoster students={data.students} {...listProps("student")} />
+            <StudentRoster
+              students={data.students}
+              {...listProps("student")}
+              onOpen={(student) => setViewingId(student.student_id)}
+            />
           ) : (
             <NotShared />
           ))}
+        {tab === "report" && (
+          <ReportList
+            reports={data.reports}
+            isTeacher={isTeacher}
+            teacherName={classroom.teacher_name}
+            {...listProps("report")}
+          />
+        )}
         {tab === "chart" &&
           (isShared("chart") ? (
             <SeatingChartSection
               charts={data.seating_charts}
+              students={data.students ?? []}
+              onOpenStudent={setViewingId}
               selectedChartId={selectedChartId}
               onSelect={setSelectedChartId}
               {...listProps("chart")}
@@ -284,6 +345,22 @@ function Classroom({ user }) {
           ))}
       </div>
 
+      {viewing && (
+        <StudentDialog
+          student={viewing}
+          charts={data.seating_charts}
+          canEdit={canEdit}
+          onClose={() => setViewingId(null)}
+          onEdit={() => {
+            setViewingId(null);
+            setEditing({ kind: "student", item: viewing });
+          }}
+          onDelete={() => {
+            setViewingId(null);
+            setDeleting({ kind: "student", item: viewing });
+          }}
+        />
+      )}
       {editing?.kind === "chart" && (
         <SeatingChartEditor
           chart={editing.item}
@@ -341,17 +418,96 @@ const OVERVIEW_ROWS = [
   { id: "note", label: "Classroom notes", icon: ClipboardList },
   { id: "student", label: "Students", icon: Users },
   { id: "chart", label: "Seating charts", icon: LayoutGrid },
+  { id: "report", label: "Substitute reports", icon: MessageSquareText },
 ];
 
-// What a substitute needs first: the day's plan, key notes, and what else
-// is available.
-function Overview({ data, isShared, onOpen }) {
+// What a substitute needs first: the day's plan, key notes, a way to report
+// back, and what else is available.  The teacher sees new reports first.
+function Overview({
+  classroom,
+  data,
+  isShared,
+  onOpen,
+  isTeacher,
+  unreadReports,
+  onWriteReport,
+}) {
   const featured = isShared("lesson") ? featuredPlan(data.lesson_plans) : null;
   const notes = data.notes ?? [];
+  const supported = (data.students ?? []).filter(needsSupport);
 
   return (
     <div className="overview">
       <div className="overview-main">
+        {isTeacher && unreadReports.length > 0 && (
+          <section className="overview-block" aria-label="New reports">
+            <span className="eyebrow">New from your substitute</span>
+            <ul className="overview-notes" data-cy="new-reports">
+              {unreadReports.slice(0, 2).map((report) => (
+                <li key={report.report_id}>
+                  <h3 className="entry-title">
+                    {formatDate(report.report_date)} · {report.author_name}
+                  </h3>
+                  <p className="prose clamp">{report.summary}</p>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => onOpen("report")}
+              data-cy="read-reports"
+            >
+              Read{" "}
+              {unreadReports.length === 1
+                ? "the report"
+                : `all ${unreadReports.length} new reports`}{" "}
+              <ArrowRight size={14} />
+            </button>
+          </section>
+        )}
+        {!isTeacher && (
+          <section className="report-callout" aria-label="Report back">
+            <p>
+              <strong>End of class?</strong> Tell {data.class.teacher_name} how
+              it went.
+            </p>
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={onWriteReport}
+              data-cy="write-report"
+            >
+              <MessageSquareText size={16} /> Write report
+            </button>
+          </section>
+        )}
+        {supported.length > 0 && (
+          <section
+            className="overview-block support-block"
+            aria-label="Students who need support"
+            data-cy="support-overview"
+          >
+            <span className="eyebrow">
+              <HeartHandshake size={14} aria-hidden="true" /> Students who need
+              support
+            </span>
+            <ul className="support-list">
+              {supported.map((student) => (
+                <li key={student.student_id}>
+                  <div className="support-list-head">
+                    <h3 className="entry-title">{student.fullname}</h3>
+                    <NeedTags needs={student.support_needs} />
+                  </div>
+                  {student.support_note && (
+                    <p className="prose">{student.support_note}</p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <section className="overview-block" aria-label="Lesson plan">
           <span className="eyebrow">Lesson plan</span>
           {!isShared("lesson") && (
@@ -359,6 +515,12 @@ function Overview({ data, isShared, onOpen }) {
           )}
           {isShared("lesson") && !featured && (
             <EmptyState icon={BookOpen} title="No lesson plans yet" />
+          )}
+          {featured && featured.label !== "Today" && (
+            <p className="muted" data-cy="no-plan-today">
+              No lesson plan for today. Here is the{" "}
+              {featured.label === "Next" ? "next" : "most recent"} one.
+            </p>
           )}
           {featured && (
             <article className="feature" data-cy="featured-plan">
@@ -438,6 +600,12 @@ function Overview({ data, isShared, onOpen }) {
             </li>
           ))}
         </ul>
+        {classroom.meetings.length > 0 && (
+          <>
+            <span className="eyebrow overview-side-title">When it meets</span>
+            <WeekTable classroom={classroom} />
+          </>
+        )}
       </aside>
     </div>
   );

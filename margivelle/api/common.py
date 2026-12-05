@@ -26,6 +26,10 @@ EMAIL_MAX_LENGTH = 254
 
 DB_TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 DATE_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}")
+TIME_PATTERN = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+# School days a class can meet on, in calendar order.
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri")
+MEETING_FIELDS = ("weekday", "period", "start_time", "end_time")
 
 
 # ---------------------------------------------------------------------------
@@ -189,8 +193,62 @@ def clean_api_datetime(value, field):
     return utc.strftime(DB_TIME_FORMAT)
 
 
+def clean_time(value, field):
+    """Return a 24-hour "HH:MM" time, or None."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or not TIME_PATTERN.fullmatch(value):
+        flask.abort(400, description=f"{field} must be a time in HH:MM format.")
+    return value
+
+
+def clean_meeting(item):
+    """Return one meeting: a weekday with an optional period and times."""
+    if (
+        not isinstance(item, dict)
+        or "weekday" not in item
+        or set(item) - set(MEETING_FIELDS)
+    ):
+        flask.abort(
+            400,
+            description=(
+                "Each meeting has a weekday and may have a period, "
+                "start_time, and end_time."
+            ),
+        )
+    if item["weekday"] not in WEEKDAYS:
+        flask.abort(
+            400, description="weekday must be one of " + ", ".join(WEEKDAYS) + "."
+        )
+    start = clean_time(item.get("start_time"), "start_time")
+    end = clean_time(item.get("end_time"), "end_time")
+    if (start is None) != (end is None):
+        flask.abort(400, description="Give both a start and an end time, or neither.")
+    if start is not None and end <= start:
+        flask.abort(400, description="end_time must be after start_time.")
+    return {
+        "weekday": item["weekday"],
+        "period": clean_period(item.get("period")),
+        "start_time": start,
+        "end_time": end,
+    }
+
+
+def clean_meetings(value):
+    """Return a class's meetings in weekday order, at most one per weekday."""
+    if not isinstance(value, list):
+        flask.abort(400, description="meetings must be a list.")
+    meetings = {}
+    for item in value:
+        meeting = clean_meeting(item)
+        if meeting["weekday"] in meetings:
+            flask.abort(400, description="Each weekday may appear only once.")
+        meetings[meeting["weekday"]] = meeting
+    return [meetings[day] for day in WEEKDAYS if day in meetings]
+
+
 def clean_class_fields(data):
-    """Validate the name, period, and room present in data.
+    """Validate the class fields present in data.
 
     This is the single validator for class fields, used by both the create
     and the update route.  Only keys present in data are returned.
@@ -198,11 +256,73 @@ def clean_class_fields(data):
     cleaned = {}
     if "name" in data:
         cleaned["name"] = clean_text(data["name"], "name", NAME_MAX_LENGTH)
-    if "period" in data:
-        cleaned["period"] = clean_period(data["period"])
     if "room" in data:
         cleaned["room"] = clean_optional_text(data["room"], "room", ROOM_MAX_LENGTH)
+    if "meetings" in data:
+        cleaned["meetings"] = clean_meetings(data["meetings"])
     return cleaned
+
+
+# ---------------------------------------------------------------------------
+# Class meetings
+# ---------------------------------------------------------------------------
+
+
+def load_meetings(connection, class_ids):
+    """Return {class_id: [meeting, ...]} in weekday order."""
+    result = {class_id: [] for class_id in class_ids}
+    if not result:
+        return result
+    placeholders = ", ".join("?" for _ in result)
+    rows = connection.execute(
+        f"""
+        SELECT class_id, weekday, period, start_time, end_time
+        FROM class_meetings WHERE class_id IN ({placeholders})
+        """,
+        tuple(result),
+    ).fetchall()
+    for row in sorted(rows, key=lambda row: WEEKDAYS.index(row["weekday"])):
+        result[row.pop("class_id")].append(row)
+    return result
+
+
+def with_meetings(connection, rows):
+    """Return class rows with their meetings, dropping the internal class_id."""
+    meetings = load_meetings(connection, [row["class_id"] for row in rows])
+    classes = []
+    for row in rows:
+        classroom = dict(row)
+        classroom["meetings"] = meetings[classroom.pop("class_id")]
+        classes.append(classroom)
+    return classes
+
+
+def save_meetings(connection, class_id, meetings):
+    """Replace a class's meetings; call inside the caller's transaction."""
+    connection.execute("DELETE FROM class_meetings WHERE class_id = ?", (class_id,))
+    connection.executemany(
+        """
+        INSERT INTO class_meetings (class_id, weekday, period, start_time, end_time)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        [
+            (
+                class_id,
+                meeting["weekday"],
+                meeting["period"],
+                meeting["start_time"],
+                meeting["end_time"],
+            )
+            for meeting in meetings
+        ],
+    )
+
+
+# A class's lowest period, for listing classes in a sensible order.
+FIRST_PERIOD_SQL = """(
+    SELECT MIN(class_meetings.period) FROM class_meetings
+    WHERE class_meetings.class_id = classes.class_id
+)"""
 
 
 # ---------------------------------------------------------------------------

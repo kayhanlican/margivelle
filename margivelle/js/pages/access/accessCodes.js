@@ -1,3 +1,5 @@
+import { periodsLabel } from "../../schedule.js";
+
 // Access-code statuses, as computed by the server.
 const STATUS_LABELS = {
   unused: "Not used yet",
@@ -26,12 +28,12 @@ export function Status({ status, label }) {
   );
 }
 
-// A class as it appears among several: the period tells apart sections of
-// the same course ("Mathematics 7 · Period 1").
+// A class as it appears among several: the periods tell apart sections of
+// the same course ("Mathematics 7 · Period 1").  Matches class_label() in
+// margivelle/api/access_codes.py.
 export function classLabel(classroom) {
-  return classroom.period != null
-    ? `${classroom.name} · Period ${classroom.period}`
-    : classroom.name;
+  const periods = periodsLabel(classroom.meetings);
+  return periods ? `${classroom.name} · ${periods}` : classroom.name;
 }
 
 export function classList(classes) {

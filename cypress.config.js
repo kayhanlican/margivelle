@@ -62,7 +62,11 @@ export default defineConfig({
           const quoted = email.replaceAll("'", "''");
           await execFile("sqlite3", [
             path.join(process.env.PWD, "var/cypress.sqlite3"),
-            `UPDATE email_verifications SET code_hash = '${hash}', attempts = 0 ` +
+            // A new signup waits in pending_signups; a changed address in
+            // email_verifications.  Set whichever one this address has.
+            `UPDATE pending_signups SET code_hash = '${hash}', attempts = 0 ` +
+              `WHERE email = '${quoted}'; ` +
+              `UPDATE email_verifications SET code_hash = '${hash}', attempts = 0 ` +
               `WHERE user_id = (SELECT user_id FROM users WHERE email = '${quoted}');`,
           ]);
           return null;

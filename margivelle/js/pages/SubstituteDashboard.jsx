@@ -14,6 +14,7 @@ import {
   greeting,
 } from "../dates.js";
 import { Status, classNames } from "./access/accessCodes.js";
+import ClassSchedule from "../components/ClassSchedule.jsx";
 
 // Only windows that give access now or later: active first (ending soonest
 // first), then upcoming by start time.  Expired and revoked codes are never
@@ -97,14 +98,13 @@ export default function SubstituteDashboard({ user }) {
                   to={`/classes/${classroom.class_uuid}`}
                   data-cy="class-card"
                 >
-                  <span className="register-period">
-                    <span className="register-period-label">Period</span>
-                    {classroom.period ?? "—"}
-                  </span>
                   <span className="register-main">
                     <span className="register-name">{classroom.name}</span>
                     <span className="register-sub">
-                      {classroom.teacher_name} · {classroom.room || "No room"}
+                      <span>
+                        {classroom.teacher_name} · {classroom.room || "No room"}
+                      </span>
+                      <ClassSchedule classroom={classroom} />
                     </span>
                     <SharedTags shared={classroom.shared} />
                   </span>

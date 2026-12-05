@@ -41,9 +41,14 @@ INVALID_ROWS = [
     "VALUES ('S', 's2@x.com', 'x', 'substitute', -1)",
     # class without a uuid
     "INSERT INTO classes (teacher_id, name) VALUES (1, 'No UUID')",
-    # class period out of range
-    "INSERT INTO classes (class_uuid, teacher_id, name, period) "
-    "VALUES ('u-1', 1, 'P', 21)",
+    # meeting period out of range
+    "INSERT INTO class_meetings (class_id, weekday, period) VALUES (6, 'sat', 1)",
+    "INSERT INTO class_meetings (class_id, weekday, period) VALUES (6, 'tue', 21)",
+    # meeting with only a start time, or ending before it starts
+    "INSERT INTO class_meetings (class_id, weekday, start_time) "
+    "VALUES (6, 'tue', '09:00')",
+    "INSERT INTO class_meetings (class_id, weekday, start_time, end_time) "
+    "VALUES (6, 'tue', '09:00', '08:00')",
     # chart too big
     "INSERT INTO seating_charts (class_id, name, row_count, column_count) "
     "VALUES (1, 'C', 101, 1)",

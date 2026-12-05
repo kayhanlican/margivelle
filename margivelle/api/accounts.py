@@ -1,4 +1,4 @@
-"""REST API for accounts: signup, sessions, profile, security, and settings.
+"""REST API for accounts: sessions, profile, security, and settings.
 
 Sensitive changes (email, password) require the current password.  Security
 notices about them are always emailed; they cannot be turned off.
@@ -148,51 +148,8 @@ def security_notice(to_email, fullname, what):
 
 
 # ---------------------------------------------------------------------------
-# Signup and sessions
+# Sessions (signup is in signup.py)
 # ---------------------------------------------------------------------------
-
-
-@margivelle.app.route("/api/v1/accounts", methods=["POST"])
-def create_account():
-    """Create a substitute or teacher account and log it in.
-
-    Teachers start without a school and must request access to one.
-    Administrator accounts are never created here.
-    """
-    data = read_json(
-        ("fullname", "email", "password", "role"), ("fullname", "email", "password")
-    )
-    fullname = clean_text(data["fullname"], "fullname", NAME_MAX_LENGTH)
-    email = clean_email(data["email"])
-    password = clean_new_password(data["password"])
-    role = data.get("role", "substitute")
-    if role not in SIGNUP_ROLES:
-        flask.abort(400, description="role must be substitute or teacher.")
-
-    connection = margivelle.model.get_db()
-    try:
-        with connection:
-            cursor = connection.execute(
-                """
-                INSERT INTO users (fullname, email, password_hash, role)
-                VALUES (?, ?, ?, ?)
-                """,
-                (fullname, email, hash_password(password), role),
-            )
-            user_id = cursor.lastrowid
-            session_id = start_session(connection, user_id)
-    except sqlite3.IntegrityError:
-        flask.abort(409, description="Email already in use.")
-
-    # The account must verify its email before it can do anything else.
-    sent = margivelle.api.verification.start_verification(
-        connection, user_id, email, fullname
-    )
-    response = flask.jsonify(
-        {**get_user_json(connection, user_id), "verification_email_sent": sent}
-    )
-    set_session_cookie(response, session_id)
-    return response, 201
 
 
 @margivelle.app.route("/api/v1/accounts/sessions", methods=["POST"])
@@ -213,9 +170,12 @@ def login():
         (email.strip(),),
     ).fetchone()
     # A failed login is 403, never 401, so the frontend does not treat it as
-    # an expired session.
+    # an expired session.  A signup only becomes an account once its emailed
+    # code is entered (see signup.py); until then the address has no account.
     if user is None:
-        flask.abort(403, description="Wrong email or password.")
+        flask.abort(
+            403, description="No account uses this email. Create an account first."
+        )
 
     # Checked before the password, so a locked account refuses even the
     # right one until the lock ends.

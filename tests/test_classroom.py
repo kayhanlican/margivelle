@@ -106,11 +106,66 @@ def test_add_rename_remove_student(client, class_uuid):
     assert response.status_code == 200
     assert response.get_json()["fullname"] == "Ada King"
     assert detail(client, class_uuid)["students"] == [
-        {"student_id": student_id, "fullname": "Ada King"}
+        {
+            "student_id": student_id,
+            "fullname": "Ada King",
+            "support_needs": [],
+            "support_note": None,
+            "note": None,
+        }
     ]
 
     assert client.delete(url).status_code == 204
     assert detail(client, class_uuid)["students"] == []
+
+
+def test_student_support_needs_and_notes(client, class_uuid):
+    """A teacher records what support a student needs and other notes."""
+    url = f"/api/v1/classes/{class_uuid}/students"
+    response = client.post(
+        url,
+        json={
+            "fullname": "Ben Ortiz",
+            "support_needs": ["medical", "plan"],
+            "support_note": "Peanut allergy: EpiPen in the top drawer. Extra time.",
+            "note": "Loves to hand out papers.",
+        },
+    )
+    assert response.status_code == 201
+    student = response.get_json()
+    # Needs come back in a fixed order, whatever order they were sent in.
+    assert student["support_needs"] == ["plan", "medical"]
+    assert student["support_note"].startswith("Peanut allergy")
+
+    student_url = f"{url}/{student['student_id']}"
+    response = client.patch(
+        student_url, json={"support_needs": ["behavior"], "note": "  "}
+    )
+    assert response.status_code == 200
+    student = response.get_json()
+    assert student["support_needs"] == ["behavior"]
+    assert student["note"] is None
+    assert student["support_note"].startswith("Peanut allergy")
+    assert detail(client, class_uuid)["students"] == [student]
+
+    response = client.patch(student_url, json={"support_needs": []})
+    assert response.get_json()["support_needs"] == []
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"support_needs": ["wheelchair"]},
+        {"support_needs": "medical"},
+        {"support_needs": [1]},
+        {"support_note": "x" * 10001},
+        {"note": 5},
+    ],
+)
+def test_bad_student_support_fields(client, class_uuid, fields):
+    """Unknown needs and bad notes are rejected."""
+    url = f"/api/v1/classes/{class_uuid}/students"
+    assert client.post(url, json={"fullname": "Kim", **fields}).status_code == 400
 
 
 def test_removing_student_removes_their_seat(client, class_uuid):
@@ -221,9 +276,8 @@ def test_rename_affects_only_this_class(client, class_uuid):
         f"/api/v1/classes/{class_uuid}/students/{student_id}",
         json={"fullname": "Renamed"},
     )
-    assert detail(client, other_uuid)["students"] == [
-        {"student_id": other_id, "fullname": "Same Name"}
-    ]
+    [other] = detail(client, other_uuid)["students"]
+    assert (other["student_id"], other["fullname"]) == (other_id, "Same Name")
 
 
 def test_student_from_other_class_is_404(client, class_uuid):

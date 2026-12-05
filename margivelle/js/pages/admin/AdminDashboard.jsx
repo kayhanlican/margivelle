@@ -7,6 +7,7 @@ import { EmptyState, LoadingRows, Notice } from "../../components/Feedback.jsx";
 import Avatar from "../../components/Avatar.jsx";
 import PageHeader from "../../components/PageHeader.jsx";
 import { formatDateTime } from "../../dates.js";
+import { periodsLabel } from "../../schedule.js";
 
 // Administrators see their school and a read-only class directory (no
 // rosters, lesson plans, notes, or access codes).
@@ -110,7 +111,7 @@ export default function AdminDashboard({ user }) {
                 <tr>
                   <th scope="col">Class</th>
                   <th scope="col">Teacher</th>
-                  <th scope="col">Period</th>
+                  <th scope="col">Periods</th>
                   <th scope="col">Room</th>
                   <th scope="col" className="numeric">
                     Students
@@ -122,7 +123,12 @@ export default function AdminDashboard({ user }) {
                   <tr key={classroom.class_uuid}>
                     <td className="table-primary">{classroom.name}</td>
                     <td>{classroom.teacher_name}</td>
-                    <td>{classroom.period ?? "—"}</td>
+                    <td>
+                      {periodsLabel(classroom.meetings).replace(
+                        /^Periods? /,
+                        "",
+                      ) || "—"}
+                    </td>
                     <td>{classroom.room || "—"}</td>
                     <td className="numeric">{classroom.student_count}</td>
                   </tr>

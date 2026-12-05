@@ -198,7 +198,6 @@ def get_class(class_uuid):
             classes.class_uuid,
             classes.teacher_id,
             classes.name,
-            classes.period,
             classes.room,
             teachers.fullname AS teacher_name,
             schools.name AS school_name

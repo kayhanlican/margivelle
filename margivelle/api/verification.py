@@ -1,7 +1,8 @@
-"""Email verification: a six-digit code sent to a new or changed address.
+"""Email verification for existing accounts: a code sent to a changed address.
 
-A new account, and an account whose email changes, cannot use Margivelle
-until the code is entered (see require_login in auth.py).  Codes are stored
+An account whose email changes cannot use Margivelle until the code sent to
+the new address is entered (see require_login in auth.py).  New signups are
+verified before the account exists; see signup.py.  Codes are stored
 only as a SHA-256 hash, expire, and are cancelled after too many wrong
 guesses; a new one can be requested after a short wait.
 """

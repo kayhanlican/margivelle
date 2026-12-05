@@ -4,27 +4,31 @@ import { MailCheck } from "lucide-react";
 
 import { apiRequest } from "../api.js";
 import { Notice } from "./Feedback.jsx";
-import PageHeader from "./PageHeader.jsx";
 
-// Shown instead of every page until the account's email address is
-// verified.  The server emails a six-digit code at signup and after an
-// email change; entering it here unlocks the account (see verification.py).
-export default function VerifyEmail({ user, onUserChange }) {
+// The "Check your email" card, centered on the page: enter the six-digit
+// code, ask for a new one, or start over with a different address.  Used
+// for new signups (SignupVerifyPage) and after an account changes its email
+// (VerifyEmail below).  onVerify(code) and onResend() call the server and
+// throw on failure; onDifferentEmail is the "Use a different email" action.
+export function CodeCheck({
+  email,
+  intro,
+  onVerify,
+  onResend,
+  onDifferentEmail,
+  differentEmailExpanded,
+  children,
+}) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(null);
-  const [changing, setChanging] = useState(false);
 
   async function handleVerify(event) {
     event.preventDefault();
     setBusy(true);
     setStatus(null);
     try {
-      const me = await apiRequest("/api/v1/accounts/me/verify-email", {
-        method: "POST",
-        body: { code },
-      });
-      onUserChange(me);
+      await onVerify(code.replace(/\s/g, ""));
     } catch (err) {
       setStatus({ tone: "error", text: err.message });
       setBusy(false);
@@ -34,107 +38,119 @@ export default function VerifyEmail({ user, onUserChange }) {
   async function handleResend() {
     setStatus(null);
     try {
-      await apiRequest("/api/v1/accounts/me/verify-email/resend", {
-        method: "POST",
-      });
+      await onResend();
       setCode("");
-      setStatus({
-        tone: "success",
-        text: `We sent a new code to ${user.email}.`,
-      });
+      setStatus({ tone: "success", text: `We sent a new code to ${email}.` });
     } catch (err) {
       setStatus({ tone: "error", text: err.message });
     }
   }
 
   return (
-    <>
-      <PageHeader
-        eyebrow="One last step"
-        title="Verify your email"
-        description="Margivelle uses your email to sign you in and to send you access codes, so we check that it's yours."
-      />
-      <div className="onboarding">
-        <section className="request-status" data-cy="verify-email">
-          <span className="request-status-mark request-status-mark--pending">
-            <MailCheck size={20} aria-hidden="true" />
-          </span>
-          <div className="request-status-body">
-            <h2 className="request-status-title">Enter the code we emailed</h2>
-            <p className="muted">
-              We sent a six-digit code to <strong>{user.email}</strong>. It
-              expires in 15 minutes. Check your spam folder if you don&apos;t
-              see it.
-            </p>
-            <form className="verify-form" onSubmit={handleVerify}>
-              <label className="field-label" htmlFor="verify-code">
-                Verification code
-              </label>
-              <div className="verify-row">
-                <input
-                  id="verify-code"
-                  className="input code-input"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="[0-9 ]*"
-                  maxLength={7}
-                  placeholder="000000"
-                  value={code}
-                  onChange={(event) => setCode(event.target.value)}
-                  data-cy="verify-code"
-                  required
-                />
-                <button
-                  type="submit"
-                  className="btn btn--primary"
-                  disabled={busy || code.replace(/\s/g, "").length !== 6}
-                  data-cy="verify-submit"
-                >
-                  {busy ? "Verifying…" : "Verify"}
-                </button>
-              </div>
-            </form>
-            <div aria-live="polite" className="verify-status">
-              {status && <Notice tone={status.tone}>{status.text}</Notice>}
-            </div>
-            <div className="button-row">
-              <button
-                type="button"
-                className="btn btn--secondary"
-                onClick={handleResend}
-                data-cy="verify-resend"
-              >
-                Send a new code
-              </button>
-              <button
-                type="button"
-                className="btn btn--ghost"
-                onClick={() => setChanging((value) => !value)}
-                aria-expanded={changing}
-              >
-                Use a different email
-              </button>
-            </div>
-            {changing && (
-              <ChangeEmailForm
-                onChanged={(me) => {
-                  setChanging(false);
-                  setCode("");
-                  setStatus({
-                    tone: "success",
-                    text: `We sent a code to ${me.email}.`,
-                  });
-                  onUserChange(me);
-                }}
-              />
-            )}
-            <p className="muted verify-help">
-              Need help? <Link to="/support">Contact support</Link>
-            </p>
+    <div className="verify-page">
+      <section className="verify-card" data-cy="verify-email">
+        <span className="verify-mark">
+          <MailCheck size={22} aria-hidden="true" />
+        </span>
+        <span className="eyebrow">{intro}</span>
+        <h1 className="verify-title">Check your email</h1>
+        <p className="verify-text">
+          We sent a six-digit code to <strong>{email}</strong>. It expires in 15
+          minutes. Check your spam folder if you don&apos;t see it.
+        </p>
+        <form className="verify-form" onSubmit={handleVerify}>
+          <label className="visually-hidden" htmlFor="verify-code">
+            Verification code
+          </label>
+          <div className="verify-row">
+            <input
+              id="verify-code"
+              className="input code-input"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9 ]*"
+              maxLength={7}
+              placeholder="000000"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              data-cy="verify-code"
+              required
+            />
+            <button
+              type="submit"
+              className="btn btn--primary"
+              disabled={busy || code.replace(/\s/g, "").length !== 6}
+              data-cy="verify-submit"
+            >
+              {busy ? "Verifying…" : "Verify"}
+            </button>
           </div>
-        </section>
-      </div>
-    </>
+        </form>
+        <div aria-live="polite" className="verify-status">
+          {status && <Notice tone={status.tone}>{status.text}</Notice>}
+        </div>
+        <div className="verify-actions">
+          <button
+            type="button"
+            className="btn btn--secondary"
+            onClick={handleResend}
+            data-cy="verify-resend"
+          >
+            Send a new code
+          </button>
+          <button
+            type="button"
+            className="btn btn--ghost"
+            onClick={onDifferentEmail}
+            aria-expanded={differentEmailExpanded}
+            data-cy="verify-different-email"
+          >
+            Use a different email
+          </button>
+        </div>
+        {children}
+        <p className="muted verify-help">
+          Need help? <Link to="/support">Contact support</Link>
+        </p>
+      </section>
+    </div>
+  );
+}
+
+// Shown instead of every page while a signed-in account's new email address
+// is unverified (after an email change; see verification.py).
+export default function VerifyEmail({ user, onUserChange }) {
+  const [changing, setChanging] = useState(false);
+
+  return (
+    <CodeCheck
+      email={user.email}
+      intro="Confirm your new address"
+      onVerify={async (code) =>
+        onUserChange(
+          await apiRequest("/api/v1/accounts/me/verify-email", {
+            method: "POST",
+            body: { code },
+          }),
+        )
+      }
+      onResend={() =>
+        apiRequest("/api/v1/accounts/me/verify-email/resend", {
+          method: "POST",
+        })
+      }
+      onDifferentEmail={() => setChanging((value) => !value)}
+      differentEmailExpanded={changing}
+    >
+      {changing && (
+        <ChangeEmailForm
+          onChanged={(me) => {
+            setChanging(false);
+            onUserChange(me);
+          }}
+        />
+      )}
+    </CodeCheck>
   );
 }
 

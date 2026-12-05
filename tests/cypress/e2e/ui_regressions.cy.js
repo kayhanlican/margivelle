@@ -132,16 +132,16 @@ describe("Access-code page", () => {
   it("tells sections of the same course apart in code summaries", () => {
     cy.visit("/access-codes");
     cy.get("[data-cy=open-access-form]").click();
-    // Jordan teaches Mathematics 7 in periods 1 and 3; select both.
+    // Jordan teaches Mathematics 7 in period 1, and in 3 (5 on Fridays).
     cy.generateCode("Mathematics 7", ["lesson_plans"]);
     cy.get("[data-cy=summary-classes]").should(
       "have.text",
-      "Mathematics 7 · Period 1, Mathematics 7 · Period 3",
+      "Mathematics 7 · Period 1, Mathematics 7 · Periods 3, 5",
     );
     cy.get("[data-cy=code-done]").click();
     cy.get("[data-code=TAYLR-SEED2]").should(
       "contain",
-      "Mathematics 7 · Period 1, Algebra I · Period 2, Mathematics 7 · Period 3",
+      "Mathematics 7 · Period 1, Algebra I · Period 2, Mathematics 7 · Periods 3, 5",
     );
   });
 
@@ -195,8 +195,8 @@ describe("Desktop layout with long names", () => {
     cy.login(JORDAN);
     cy.request("POST", "/api/v1/classes", {
       name: LONG_NAME,
-      period: 6,
       room: LONG_ROOM,
+      meetings: [{ weekday: "mon", period: 6 }],
     })
       .its("body.class_uuid")
       .as("classUuid");

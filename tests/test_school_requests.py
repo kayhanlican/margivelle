@@ -11,10 +11,10 @@ from conftest import (
     MORGAN,
     PAT,
     TAYLOR,
+    create_account,
     login,
     query_one,
     run_sql,
-    verify_email,
 )
 
 import margivelle
@@ -24,18 +24,8 @@ HURON_VALLEY = 2
 
 
 def signup_teacher(client, email="new.teacher@example.com"):
-    """Create a teacher account (no school) and stay logged in."""
-    response = client.post(
-        "/api/v1/accounts",
-        json={
-            "fullname": "New Teacher",
-            "email": email,
-            "password": "longpassword",
-            "role": "teacher",
-        },
-    )
-    assert response.status_code == 201
-    return verify_email(client, email)
+    """Create and verify a teacher account (no school) and stay logged in."""
+    return create_account(client, email, role="teacher", fullname="New Teacher")
 
 
 def request_school(client, school_id=ARBOR_CREEK, message="Room 114, grade 7."):

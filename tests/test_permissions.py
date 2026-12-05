@@ -203,7 +203,7 @@ def test_admin_lists_only_own_school_without_rosters(client):
     assert set(classes[0]) == {
         "class_uuid",
         "name",
-        "period",
+        "meetings",
         "room",
         "teacher_name",
         "school_name",
@@ -236,3 +236,30 @@ def test_only_substitutes_redeem(client, email):
     login(client, email)
     response = client.post("/api/v1/access-codes/redeem", json={"code": "CPYMX-SEED4"})
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("shared", "visible"), [(("roster",), True), (("notes",), False)]
+)
+def test_student_needs_travel_with_the_roster(client, class_uuid, shared, visible):
+    """A substitute sees students' needs and notes only if the roster is shared."""
+    login(client, JORDAN)
+    client.post(
+        f"/api/v1/classes/{class_uuid}/students",
+        json={
+            "fullname": "Ben",
+            "support_needs": ["medical"],
+            "support_note": "EpiPen in the top drawer.",
+        },
+    )
+    client.delete("/api/v1/accounts/sessions")
+    insert_access_code([class_uuid], redeemed_by=TAYLOR, shared=shared)
+    login(client, TAYLOR)
+    body = client.get(f"/api/v1/classes/{class_uuid}").get_json()
+    if visible:
+        [student] = body["students"]
+        assert student["support_needs"] == ["medical"]
+        assert student["support_note"] == "EpiPen in the top drawer."
+    else:
+        assert "students" not in body
+        assert "EpiPen" not in str(body)

@@ -20,10 +20,12 @@ from margivelle.api.auth import (
     require_school,
 )
 from margivelle.api.common import (
+    FIRST_PERIOD_SQL,
     clean_api_datetime,
     clean_bool,
     clean_email,
     db_time,
+    load_meetings,
     read_json,
     to_api_datetime,
 )
@@ -69,14 +71,26 @@ def code_status(code, now):
 # ---------------------------------------------------------------------------
 
 
-def class_label(classroom):
-    """Return a class name with its period, to tell sections apart.
+def periods_label(meetings):
+    """Return "Period 3", "Periods 3, 5", or "" for a class's meetings.
 
-    Matches classLabel() in js/pages/access/accessCodes.js.
+    Matches periodsLabel() in js/schedule.js.
     """
-    if classroom["period"] is None:
-        return classroom["name"]
-    return f"{classroom['name']} · Period {classroom['period']}"
+    periods = sorted({m["period"] for m in meetings if m["period"] is not None})
+    if not periods:
+        return ""
+    word = "Period" if len(periods) == 1 else "Periods"
+    return f"{word} {', '.join(str(period) for period in periods)}"
+
+
+def class_label(classroom):
+    """Return a class name with its periods, to tell sections apart.
+
+    classroom needs its meetings.  Matches classLabel() in
+    js/pages/access/accessCodes.js.
+    """
+    periods = periods_label(classroom["meetings"])
+    return f"{classroom['name']} · {periods}" if periods else classroom["name"]
 
 
 def classes_by_code(connection, code_ids):
@@ -89,18 +103,20 @@ def classes_by_code(connection, code_ids):
         f"""
         SELECT
             access_code_classes.access_code_id,
+            classes.class_id,
             classes.class_uuid,
             classes.name,
-            classes.period,
             classes.room
         FROM access_code_classes
         JOIN classes ON classes.class_id = access_code_classes.class_id
         WHERE access_code_classes.access_code_id IN ({placeholders})
-        ORDER BY classes.period, classes.name
+        ORDER BY {FIRST_PERIOD_SQL}, classes.name
         """,
         tuple(code_ids),
     ).fetchall()
+    meetings = load_meetings(connection, {row["class_id"] for row in rows})
     for row in rows:
+        row["meetings"] = meetings[row.pop("class_id")]
         result[row.pop("access_code_id")].append(row)
     return result
 

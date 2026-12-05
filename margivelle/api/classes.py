@@ -20,34 +20,43 @@ from margivelle.api.classroom import (
     list_students,
 )
 from margivelle.api.common import (
+    FIRST_PERIOD_SQL,
     clean_class_fields,
+    load_meetings,
     read_json,
+    save_meetings,
     to_api_datetime,
+    with_meetings,
 )
+from margivelle.api.reports import list_reports
 from margivelle.api.seating import list_seating_charts
 
-CLASS_FIELDS = ("name", "period", "room")
+CLASS_FIELDS = ("name", "room", "meetings")
 
 
 def list_teacher_classes(connection, user):
-    """Return the teacher's classes with roster and lesson-plan counts."""
-    return connection.execute(
-        """
+    """Return the teacher's classes with roster, plan, and new-report counts."""
+    rows = connection.execute(
+        f"""
         SELECT
             classes.class_uuid,
             classes.name,
-            classes.period,
+            classes.class_id,
             classes.room,
             (SELECT COUNT(*) FROM students
              WHERE students.class_id = classes.class_id) AS student_count,
             (SELECT COUNT(*) FROM lesson_plans
-             WHERE lesson_plans.class_id = classes.class_id) AS lesson_plan_count
+             WHERE lesson_plans.class_id = classes.class_id) AS lesson_plan_count,
+            (SELECT COUNT(*) FROM class_reports
+             WHERE class_reports.class_id = classes.class_id
+               AND class_reports.read_at IS NULL) AS unread_report_count
         FROM classes
         WHERE classes.teacher_id = ?
-        ORDER BY classes.period, classes.name
+        ORDER BY {FIRST_PERIOD_SQL}, classes.name
         """,
         (user["user_id"],),
     ).fetchall()
+    return with_meetings(connection, rows)
 
 
 def list_substitute_classes(connection, user):
@@ -63,7 +72,6 @@ def list_substitute_classes(connection, user):
             classes.class_id,
             classes.class_uuid,
             classes.name,
-            classes.period,
             classes.room,
             teachers.fullname AS teacher_name,
             schools.name AS school_name,
@@ -74,31 +82,35 @@ def list_substitute_classes(connection, user):
         LEFT JOIN lesson_plans ON lesson_plans.class_id = classes.class_id
         WHERE classes.class_id IN ({placeholders})
         GROUP BY classes.class_id
-        ORDER BY classes.period, classes.name
+        ORDER BY {FIRST_PERIOD_SQL}, classes.name
         """,
         tuple(access),
     ).fetchall()
 
     classes = []
+    meetings = load_meetings(connection, [row["class_id"] for row in rows])
     for row in rows:
-        class_access = access[row.pop("class_id")]
+        classroom = dict(row)
+        class_id = classroom.pop("class_id")
+        classroom["meetings"] = meetings[class_id]
+        class_access = access[class_id]
         shared = {key: class_access[key] for key in ALL_SHARED}
         if not shared["lesson_plans"]:
-            row["lesson_plan_count"] = None
-        row["shared"] = shared
-        row["access_ends_at"] = to_api_datetime(class_access["ends_at"])
-        classes.append(row)
+            classroom["lesson_plan_count"] = None
+        classroom["shared"] = shared
+        classroom["access_ends_at"] = to_api_datetime(class_access["ends_at"])
+        classes.append(classroom)
     return classes
 
 
 def list_admin_classes(connection, user):
     """Return the directory of classes taught at the admin's school."""
-    return connection.execute(
-        """
+    rows = connection.execute(
+        f"""
         SELECT
             classes.class_uuid,
             classes.name,
-            classes.period,
+            classes.class_id,
             classes.room,
             teachers.fullname AS teacher_name,
             schools.name AS school_name,
@@ -109,10 +121,11 @@ def list_admin_classes(connection, user):
         LEFT JOIN students ON students.class_id = classes.class_id
         WHERE teachers.school_id = ?
         GROUP BY classes.class_id
-        ORDER BY classes.period, classes.name
+        ORDER BY {FIRST_PERIOD_SQL}, classes.name
         """,
         (user["school_id"],),
     ).fetchall()
+    return with_meetings(connection, rows)
 
 
 @margivelle.app.route("/api/v1/classes", methods=["GET"])
@@ -137,24 +150,17 @@ def create_class():
     require_role(user, "teacher")
     require_school(user)
     data = read_json(CLASS_FIELDS, ("name",))
-    fields = {"period": None, "room": None, **clean_class_fields(data)}
+    fields = {"room": None, "meetings": [], **clean_class_fields(data)}
 
     class_uuid = str(uuid.uuid4())
     connection = margivelle.model.get_db()
     with connection:
-        connection.execute(
-            """
-            INSERT INTO classes (class_uuid, teacher_id, name, period, room)
-            VALUES (?, ?, ?, ?, ?)
-            """,
-            (
-                class_uuid,
-                user["user_id"],
-                fields["name"],
-                fields["period"],
-                fields["room"],
-            ),
+        cursor = connection.execute(
+            "INSERT INTO classes (class_uuid, teacher_id, name, room) "
+            "VALUES (?, ?, ?, ?)",
+            (class_uuid, user["user_id"], fields["name"], fields["room"]),
         )
+        save_meetings(connection, cursor.lastrowid, fields["meetings"])
 
     return flask.jsonify({"class_uuid": class_uuid, **fields}), 201
 
@@ -164,7 +170,8 @@ def get_class_detail(class_uuid):
     """Return a class with the content categories this user may see.
 
     A category that is not shared is omitted, so "not shared" cannot be
-    confused with "empty".
+    confused with "empty".  Reports are always included: the teacher sees
+    every report, a substitute their own (see reports.py).
     """
     user = require_login()
     classroom, shared = get_viewable_class(user, class_uuid)
@@ -175,14 +182,15 @@ def get_class_detail(class_uuid):
         "class": {
             "class_uuid": classroom["class_uuid"],
             "name": classroom["name"],
-            "period": classroom["period"],
             "room": classroom["room"],
+            "meetings": load_meetings(connection, [class_id])[class_id],
             "teacher_name": classroom["teacher_name"],
             "school_name": classroom["school_name"],
         },
         "can_edit": classroom["teacher_id"] == user["user_id"],
         "shared": shared,
     }
+    detail["reports"] = list_reports(connection, class_id, user, detail["can_edit"])
     if shared["lesson_plans"]:
         detail["lesson_plans"] = list_lesson_plans(connection, class_id)
     if shared["notes"]:
@@ -196,23 +204,29 @@ def get_class_detail(class_uuid):
 
 @margivelle.app.route("/api/v1/classes/<uuid:class_uuid>", methods=["PATCH"])
 def update_class(class_uuid):
-    """Change the name, period, or room of an owned class."""
+    """Change the name, room, or meetings of an owned class.
+
+    meetings, when given, replaces every meeting of the class.
+    """
     user = require_login()
     classroom = get_owned_class(user, class_uuid)
-    data = read_json(CLASS_FIELDS)
+    data = clean_class_fields(read_json(CLASS_FIELDS))
+    connection = margivelle.model.get_db()
+    class_id = classroom["class_id"]
     fields = {
         "name": classroom["name"],
-        "period": classroom["period"],
         "room": classroom["room"],
-        **clean_class_fields(data),
+        "meetings": load_meetings(connection, [class_id])[class_id],
+        **data,
     }
 
-    connection = margivelle.model.get_db()
     with connection:
         connection.execute(
-            "UPDATE classes SET name = ?, period = ?, room = ? WHERE class_id = ?",
-            (fields["name"], fields["period"], fields["room"], classroom["class_id"]),
+            "UPDATE classes SET name = ?, room = ? WHERE class_id = ?",
+            (fields["name"], fields["room"], class_id),
         )
+        if "meetings" in data:
+            save_meetings(connection, class_id, fields["meetings"])
 
     return flask.jsonify({"class_uuid": classroom["class_uuid"], **fields}), 200
 

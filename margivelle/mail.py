@@ -1,4 +1,4 @@
-"""Send email: access codes, school access requests, and security notices.
+"""Send email: access codes, substitute reports, and account notices.
 
 When app.config["MAIL_SUPPRESS"] is true (the default in development and
 tests), messages are not sent.  They are appended to SENT_EMAILS and written
@@ -133,4 +133,30 @@ def send_support_request_email(request):
         f"[Support] {request['subject']}",
         body,
         reply_to=request["email"],
+    )
+
+
+def send_class_report_email(to_email, report, class_name, class_uuid):
+    """Tell a teacher that a substitute wrote a report.  Errors propagate.
+
+    Replies go to the substitute, so the teacher can simply answer.
+    """
+    subject = f"Substitute report for {class_name}: {report['report_date']}"
+    lines = [
+        f"{report['author_name']} wrote a report for {class_name} "
+        f"({report['report_date']}).",
+        "",
+        "How it went:",
+        report["summary"],
+    ]
+    for label, key in (
+        ("What we covered", "covered"),
+        ("Students to know about", "student_notes"),
+        ("For you to follow up", "follow_up"),
+    ):
+        if report[key]:
+            lines += ["", f"{label}:", report[key]]
+    lines += ["", f"Read it in Margivelle: {app_link(f'/classes/{class_uuid}')}"]
+    margivelle.mail.send_email(
+        to_email, subject, "\n".join(lines), reply_to=report["author_email"]
     )

@@ -11,6 +11,7 @@ import LandingPage from "./pages/LandingPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RequestAccessPage from "./pages/RequestAccessPage.jsx";
 import SettingsPage from "./pages/settings/SettingsPage.jsx";
+import SignupVerifyPage from "./pages/SignupVerifyPage.jsx";
 import SubstituteSignup from "./pages/SubstituteSignup.jsx";
 import SupportPage from "./pages/SupportPage.jsx";
 
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SubstituteSignup />} />
+        <Route path="/signup/verify" element={<SignupVerifyPage />} />
         <Route path="/request-account" element={<RequestAccessPage />} />
         <Route path="/support" element={<SupportPage />} />
         <Route path="/dashboard" element={<DashboardRouter />} />

@@ -44,7 +44,6 @@
 }
 
 .entry:hover .item-actions,
-.roster-row:hover .item-actions,
 .chart-bar .item-actions,
 .item-actions:focus-within {
     opacity: 1;
@@ -146,6 +145,51 @@
     gap: var(--space-3);
 }
 
+.overview-side-title {
+    margin-top: var(--space-5);
+}
+
+/* The class's week: each school day's period and time, today marked. */
+.week-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+}
+
+.week-table th,
+.week-table td {
+    padding: var(--space-2);
+    border-top: 1px solid var(--rule);
+    color: var(--ink-2);
+    text-align: left;
+    font-weight: 400;
+}
+
+.week-table th {
+    width: 3.5em;
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.week-table td:last-child {
+    color: var(--ink-3);
+    white-space: nowrap;
+}
+
+.week-table-off th,
+.week-table-off td {
+    color: var(--ink-4);
+}
+
+.week-table-today th,
+.week-table-today td {
+    background: var(--accent-soft);
+}
+
+.week-table-today th {
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
 .overview-index-row {
     grid-template-columns: 18px 1fr auto;
     gap: var(--space-3);
@@ -219,8 +263,122 @@
     margin-top: var(--space-2);
 }
 
-.plan-day--today .plan-date-day {
+/* Today's plan, or a clear note that there is none. */
+.plan-today {
+    display: grid;
+    gap: var(--space-4);
+    max-width: calc(var(--reading-width) + 160px);
+    margin-bottom: var(--space-8);
+    padding: var(--space-5) var(--space-6);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    background: var(--surface);
+}
+
+.plan-today--none {
+    border-left-color: var(--rule-strong);
+}
+
+.plan-today-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.plan-today-date {
+    color: var(--ink-2);
+    font-family: var(--font-serif);
+    font-size: var(--text-md);
+    font-style: italic;
+}
+
+.plan-today-empty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-4);
+}
+
+.plan-today-empty > svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+    color: var(--ink-3);
+}
+
+.plan-today-empty > div {
+    display: grid;
+    flex: 1 1 320px;
+    gap: var(--space-1);
+}
+
+.plan-today-title {
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: var(--text-lg);
+    font-weight: 500;
+}
+
+.plan-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+    margin-bottom: var(--space-6);
+}
+
+.plan-switch-option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--ink-3);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        border-color var(--duration-fast) var(--ease),
+        background-color var(--duration-fast) var(--ease),
+        color var(--duration-fast) var(--ease);
+}
+
+.plan-switch-option:hover {
+    border-color: var(--rule-strong);
+    color: var(--ink-2);
+}
+
+.plan-switch-option:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.plan-switch-option[aria-checked="true"] {
+    border-color: var(--accent-text);
+    background: var(--accent-soft);
     color: var(--accent-text);
+}
+
+.plan-switch-text {
+    display: grid;
+    gap: 2px;
+}
+
+.plan-switch-label {
+    color: var(--ink-2);
+    font-family: var(--font-serif);
+    font-size: var(--text-lg);
+    font-weight: 500;
+    line-height: 1.2;
+}
+
+.plan-switch-option[aria-checked="true"] .plan-switch-label {
+    color: var(--ink);
+}
+
+.plan-switch-hint {
+    font-size: var(--text-xs);
 }
 
 .plan-entries {
@@ -261,29 +419,6 @@
 .roster-search {
     max-width: 320px;
     margin-bottom: var(--space-5);
-}
-
-.roster {
-    max-width: var(--reading-width);
-}
-
-.roster-row {
-    display: grid;
-    grid-template-columns: 40px 1fr auto;
-    align-items: center;
-    gap: var(--space-3);
-    min-height: 52px;
-    padding: 0 var(--space-2);
-}
-
-.roster-number {
-    color: var(--ink-4);
-    font-size: var(--text-sm);
-}
-
-.roster-name {
-    color: var(--ink);
-    font-weight: 500;
 }
 
 .roster-none {
@@ -544,4 +679,380 @@
     .feature {
         padding: var(--space-5);
     }
+}
+
+/* ------------------------------------------------------------- Reports */
+
+.report-list {
+    display: grid;
+    max-width: var(--reading-width);
+    border-top: 1px solid var(--rule);
+}
+
+.tab-panel > .report-list:first-child {
+    border-top: 0;
+}
+
+.report {
+    gap: var(--space-3);
+    padding: var(--space-6) 0;
+    border-bottom: 1px solid var(--rule);
+}
+
+.report--new {
+    margin-left: calc(-1 * var(--space-5));
+    padding-left: calc(var(--space-5) - 3px);
+    border-left: 3px solid var(--accent);
+}
+
+.report-heading {
+    display: grid;
+    gap: var(--space-1);
+}
+
+.report-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--ink-3);
+    font-size: var(--text-sm);
+}
+
+.report-part {
+    display: grid;
+    gap: var(--space-1);
+    padding-left: var(--space-4);
+    border-left: 1px solid var(--rule-strong);
+}
+
+.report-part--flag {
+    border-left-color: var(--amber);
+}
+
+.report-part-label {
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    font-weight: 650;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.report-callout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    max-width: var(--reading-width);
+    padding: var(--space-5) var(--space-6);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    background: var(--surface);
+}
+
+.report-callout p {
+    margin: 0;
+}
+
+/* ------------------------------------------------------ Student support */
+
+.support-mark {
+    flex-shrink: 0;
+    color: var(--amber);
+    vertical-align: -2px;
+}
+
+.roster-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+}
+
+.roster-tools .roster-search {
+    flex: 0 1 320px;
+    margin-bottom: 0;
+}
+
+.roster-tools .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.need-tags {
+    margin-top: 2px;
+}
+
+.support-block .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.support-block .eyebrow svg {
+    color: var(--amber);
+}
+
+.support-list {
+    display: grid;
+    gap: var(--space-4);
+    max-width: var(--reading-width);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.support-list li {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--amber);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+    background: var(--surface);
+}
+
+.support-list-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.support-list .entry-title {
+    font-size: var(--text-md);
+}
+
+.seat--support {
+    border-color: var(--amber);
+    box-shadow: inset 3px 0 0 var(--amber);
+}
+
+.seat-position {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+/* --------------------------------------------------------- Student cards */
+
+.student-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    /* Every card the same height, however long a name. */
+    grid-auto-rows: 1fr;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.student-card {
+    display: grid;
+    grid-template-columns: 2ch auto minmax(0, 1fr);
+    /* The name row takes what's left; the note has a fixed height. */
+    grid-template-rows: 1fr auto;
+    align-items: center;
+    column-gap: var(--space-3);
+    row-gap: var(--space-3);
+    width: 100%;
+    height: 100%;
+    padding: var(--space-4);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        transform var(--duration-fast) var(--ease),
+        box-shadow var(--duration-fast) var(--ease),
+        border-color var(--duration-fast) var(--ease);
+}
+
+.student-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--rule-strong);
+    box-shadow: var(--shadow-md);
+}
+
+.student-card:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.need-icons {
+    display: inline-flex;
+    gap: 4px;
+}
+
+.need-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--amber-soft);
+    color: var(--amber);
+}
+
+.need-icon--lg {
+    width: 30px;
+    height: 30px;
+}
+
+.student-card-count {
+    color: var(--ink-3);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    font-variant-numeric: lining-nums tabular-nums;
+    text-align: right;
+}
+
+.monogram {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 50%;
+    background: hsl(var(--hue) 32% var(--monogram-disc));
+    box-shadow:
+        inset 0 0 0 1px hsl(var(--hue) 30% var(--monogram-ink) / 0.25),
+        inset 0 0 0 4px hsl(var(--hue) 32% var(--monogram-disc)),
+        inset 0 0 0 5px hsl(var(--hue) 30% var(--monogram-ink) / 0.18);
+    color: hsl(var(--hue) 38% var(--monogram-ink));
+    font-family: var(--font-serif);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.monogram--md {
+    width: 42px;
+    height: 42px;
+    font-size: 1rem;
+}
+
+.monogram--lg {
+    width: 72px;
+    height: 72px;
+    font-size: 1.6rem;
+}
+
+.student-card-name {
+    display: -webkit-box;
+    overflow: hidden;
+    min-width: 0;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: var(--text-lg);
+    font-weight: 500;
+    line-height: 1.2;
+    overflow-wrap: break-word;
+}
+
+/* -------------------------------------------------------- Student dialog */
+
+.student-dialog {
+    display: grid;
+    gap: var(--space-5);
+}
+
+.student-dialog-hero {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+}
+
+.need-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.need-list li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+    font-size: var(--text-sm);
+    font-weight: 550;
+}
+
+.student-dialog-part {
+    display: grid;
+    gap: var(--space-2);
+}
+
+.student-dialog-spacer {
+    flex: 1;
+}
+
+.student-dialog-remove:hover {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+/* A seated student's seat opens their details. */
+.seat--button {
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        border-color var(--duration-fast) var(--ease),
+        transform var(--duration-fast) var(--ease);
+}
+
+.seat--button:hover {
+    transform: translateY(-1px);
+    border-color: var(--ink-4);
+}
+
+.seat--button:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+}
+
+.seat--support.seat--button:hover {
+    border-color: var(--amber);
+}
+
+.student-card-text {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+}
+
+/* The note's first two lines, under a rule, across the whole card. */
+.student-card-note {
+    display: -webkit-box;
+    grid-column: 1 / -1;
+    /* Two lines, whether the note is short, long, or missing. */
+    height: calc(2 * 1.5 * var(--text-sm) + var(--space-3) + 1px);
+    overflow: hidden;
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--rule);
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    line-height: 1.5;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.student-card-note--none {
+    color: var(--ink-4);
 }

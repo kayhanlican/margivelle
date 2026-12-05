@@ -3,10 +3,25 @@ import { LayoutGrid } from "lucide-react";
 import { EmptyState } from "../../components/Feedback.jsx";
 import { AddButton, ItemActions, SectionHeader } from "./ContentSections.jsx";
 import SeatGrid from "./SeatGrid.jsx";
+import { needLabel, needsSupport } from "./students.js";
+
+// student_id -> a short description of their support needs.
+function supportById(students) {
+  return new Map(
+    students
+      .filter(needsSupport)
+      .map((student) => [
+        student.student_id,
+        student.support_needs.map(needLabel).join(", ") || "see the roster",
+      ]),
+  );
+}
 
 // Read view of the class's seating charts, with a chart picker.
 export default function SeatingChartSection({
   charts,
+  students,
+  onOpenStudent,
   selectedChartId,
   onSelect,
   canEdit,
@@ -22,7 +37,7 @@ export default function SeatingChartSection({
     <>
       <SectionHeader
         title="Seating"
-        description="Where each student sits. The board is at the front."
+        description="Where each student sits. The board is at the front. Students who need support are marked; select a student for details."
         action={canEdit && <AddButton label="New chart" onClick={onAdd} />}
       />
       {!chart ? (
@@ -69,6 +84,8 @@ export default function SeatingChartSection({
             rowCount={chart.row_count}
             columnCount={chart.column_count}
             seats={chart.assignments}
+            support={supportById(students)}
+            onSeatClick={onOpenStudent}
           />
         </>
       )}

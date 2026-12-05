@@ -5,7 +5,7 @@ import { GraduationCap, UserRound } from "lucide-react";
 import { Segmented } from "../components/Controls.jsx";
 
 import { apiRequest } from "../api.js";
-import { readStoredPreferences } from "../preferences.js";
+import { markSignupStarted } from "./SignupVerifyPage.jsx";
 import { AuthLayout } from "../components/PublicLayout.jsx";
 
 const PASSWORD_MIN = 8;
@@ -74,7 +74,8 @@ export default function SubstituteSignup() {
     setBusy(true);
     setError("");
     try {
-      // The server creates the session and sets the cookie.
+      // No account exists yet: the server emails a code, and the account is
+      // created once it is entered on the next page.
       await apiRequest("/api/v1/accounts", {
         method: "POST",
         body: {
@@ -84,12 +85,8 @@ export default function SubstituteSignup() {
           role,
         },
       });
-      // Appearance chosen before signing up becomes the account's own.
-      await apiRequest("/api/v1/accounts/me/settings", {
-        method: "PATCH",
-        body: readStoredPreferences(),
-      });
-      navigate("/dashboard", { replace: true });
+      markSignupStarted();
+      navigate("/signup/verify");
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -199,7 +196,7 @@ export default function SubstituteSignup() {
             className="btn btn--primary btn--lg btn--block"
             disabled={busy}
           >
-            {busy ? "Creating account…" : "Create account"}
+            {busy ? "Sending code…" : "Create account"}
           </button>
         </form>
         <p className="auth-alt">

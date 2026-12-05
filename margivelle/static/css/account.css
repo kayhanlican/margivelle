@@ -420,14 +420,67 @@
     max-width: 760px;
 }
 
+/* "Check your email": one card, centered on the page, for new signups and
+   for an account confirming a changed address. */
+.verify-page {
+    display: grid;
+    place-items: center;
+    min-height: calc(100vh - var(--topbar-height) - 220px);
+    padding: var(--space-12) var(--page-gutter);
+}
+
+.verify-card {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    max-width: 520px;
+    padding: var(--space-10) var(--space-8) var(--space-8);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--shadow-md);
+    text-align: center;
+}
+
+.verify-mark {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    margin-bottom: var(--space-2);
+    border-radius: 50%;
+    background: var(--amber-soft);
+    color: var(--amber);
+}
+
+.verify-title {
+    font-family: var(--font-serif);
+    font-size: var(--text-3xl);
+    font-weight: 400;
+    line-height: 1.1;
+}
+
+.verify-text {
+    max-width: 40ch;
+    color: var(--ink-3);
+}
+
+.verify-text strong {
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
+
 .verify-form {
     display: grid;
     gap: var(--space-2);
+    margin-top: var(--space-3);
 }
 
 .verify-row {
     display: flex;
     flex-wrap: wrap;
+    justify-content: center;
     gap: var(--space-3);
 }
 
@@ -436,10 +489,23 @@
     font-family: var(--font-mono);
     font-size: var(--text-lg);
     letter-spacing: 0.3em;
+    text-align: center;
+}
+
+.verify-status {
+    width: 100%;
+    text-align: left;
 }
 
 .verify-status:empty {
     display: none;
+}
+
+.verify-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
 }
 
 .verify-change {
@@ -447,6 +513,7 @@
     max-width: 420px;
     padding-top: var(--space-4);
     border-top: 1px solid var(--rule);
+    text-align: left;
 }
 
 .support-direct {

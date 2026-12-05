@@ -7,6 +7,8 @@ import { EmptyState, LoadingRows, Notice } from "../components/Feedback.jsx";
 import ItemEditor from "../components/ItemEditor.jsx";
 import PageHeader from "../components/PageHeader.jsx";
 import { formatToday, formatWindow, greeting } from "../dates.js";
+import ClassSchedule from "../components/ClassSchedule.jsx";
+import WeekSchedule from "../components/WeekSchedule.jsx";
 import { Status, classNames, isCurrent } from "./access/accessCodes.js";
 
 const sum = (items, field) =>
@@ -80,7 +82,8 @@ export default function TeacherDashboard({ user }) {
           <div>
             <h2 className="section-title">Your classes</h2>
             <p className="section-description">
-              Open a class to edit its plans, notes, roster, and seating.
+              Open a class to edit its plans, notes, roster, and seating, and to
+              read what substitutes reported.
             </p>
           </div>
         </div>
@@ -111,14 +114,18 @@ export default function TeacherDashboard({ user }) {
                   to={`/classes/${classroom.class_uuid}`}
                   data-cy="class-card"
                 >
-                  <span className="register-period">
-                    <span className="register-period-label">Period</span>
-                    {classroom.period ?? "—"}
-                  </span>
                   <span className="register-main">
                     <span className="register-name">{classroom.name}</span>
                     <span className="register-sub">
-                      {classroom.room || "No room"}
+                      <span>{classroom.room || "No room"}</span>
+                      <ClassSchedule classroom={classroom} />
+                      {classroom.unread_report_count > 0 && (
+                        <span className="tag tag--accent" data-cy="new-reports">
+                          {classroom.unread_report_count === 1
+                            ? "New substitute report"
+                            : `${classroom.unread_report_count} new substitute reports`}
+                        </span>
+                      )}
                     </span>
                   </span>
                   <span className="register-stat">
@@ -134,6 +141,20 @@ export default function TeacherDashboard({ user }) {
           </ul>
         )}
       </section>
+
+      {classes.length > 0 && (
+        <section className="section" data-cy="schedule">
+          <div className="section-header">
+            <div>
+              <h2 className="section-title">Schedule</h2>
+              <p className="section-description">
+                Your week, Monday to Friday. Open a class from here too.
+              </p>
+            </div>
+          </div>
+          <WeekSchedule classes={classes} />
+        </section>
+      )}
 
       <section className="section">
         <div className="section-header">

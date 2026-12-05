@@ -81,8 +81,31 @@ def latest_code(email):
     raise AssertionError(f"No verification code was emailed to {email}")
 
 
+def create_account(
+    client,
+    email,
+    role="substitute",
+    fullname="New Person",
+    password="longpassword",
+):
+    """Sign up and enter the emailed code; return the new account's JSON.
+
+    The account exists, verified and logged in, only after the code.
+    """
+    response = client.post(
+        "/api/v1/accounts",
+        json={"fullname": fullname, "email": email, "password": password, "role": role},
+    )
+    assert response.status_code == 202
+    response = client.post(
+        "/api/v1/accounts/signup/verify", json={"code": latest_code(email)}
+    )
+    assert response.status_code == 201
+    return response.get_json()
+
+
 def verify_email(client, email):
-    """Verify the logged-in account with the code emailed to email."""
+    """Verify the logged-in account's changed email with the code sent to it."""
     response = client.post(
         "/api/v1/accounts/me/verify-email", json={"code": latest_code(email)}
     )
@@ -90,11 +113,22 @@ def verify_email(client, email):
     return response.get_json()
 
 
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri")
+
+
 def create_class(client, name="Test Class", period=None, room=None):
-    """Create a class as the logged-in teacher and return the response JSON."""
+    """Create a class as the logged-in teacher and return the response JSON.
+
+    With a period, the class meets in that period every weekday.
+    """
+    meetings = (
+        [{"weekday": day, "period": period} for day in WEEKDAYS]
+        if period is not None
+        else []
+    )
     response = client.post(
         "/api/v1/classes",
-        json={"name": name, "period": period, "room": room},
+        json={"name": name, "room": room, "meetings": meetings},
     )
     assert response.status_code == 201
     return response.get_json()

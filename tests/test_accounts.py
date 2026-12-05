@@ -8,7 +8,14 @@ import subprocess
 import sys
 
 import pytest
-from conftest import JORDAN, login, query_one, run_sql
+from conftest import (
+    JORDAN,
+    create_account,
+    latest_code,
+    login,
+    query_one,
+    run_sql,
+)
 from werkzeug.security import check_password_hash
 
 import margivelle
@@ -16,20 +23,33 @@ from margivelle.api.common import db_time
 
 
 def signup(client, email="new.sub@example.com", password="longpassword"):
-    """Create a substitute account."""
+    """Start a substitute signup (the account exists only after the code)."""
     return client.post(
         "/api/v1/accounts",
         json={"fullname": "New Sub", "email": email, "password": password},
     )
 
 
-def test_signup_creates_substitute_and_logs_in(client):
-    """Signup returns 201, creates a substitute, and starts a session."""
+def test_signup_creates_the_account_only_after_the_code(client):
+    """Signup only emails a code; the account and session start at verify."""
     response = signup(client)
+    assert response.status_code == 202
+    assert response.get_json()["email"] == "new.sub@example.com"
+    assert (
+        query_one("SELECT COUNT(*) FROM users WHERE email = 'new.sub@example.com'")[0]
+        == 0
+    )
+    assert client.get("/api/v1/accounts/sessions/me").status_code == 401
+
+    response = client.post(
+        "/api/v1/accounts/signup/verify",
+        json={"code": latest_code("new.sub@example.com")},
+    )
     assert response.status_code == 201
     body = response.get_json()
     assert body["role"] == "substitute"
     assert body["email"] == "new.sub@example.com"
+    assert body["email_verified"] is True
     assert body["school"] is None
 
     me = client.get("/api/v1/accounts/sessions/me")
@@ -68,8 +88,18 @@ def test_login_wrong_password(client):
 
 
 def test_login_unknown_email(client):
-    """An unknown email is rejected with 403."""
-    assert login(client, "nobody@example.com").status_code == 403
+    """An unknown email is rejected with 403 and says there is no account."""
+    response = login(client, "nobody@example.com")
+    assert response.status_code == 403
+    assert "No account uses this email" in response.get_json()["message"]
+
+
+def test_login_before_verifying_has_no_account(client):
+    """Until the signup code is entered, the address has no account at all."""
+    signup(client)
+    response = login(client, "new.sub@example.com", "longpassword")
+    assert response.status_code == 403
+    assert "No account uses this email" in response.get_json()["message"]
 
 
 def test_signup_short_password_rejected(client):
@@ -79,7 +109,7 @@ def test_signup_short_password_rejected(client):
 
 def test_signup_stores_werkzeug_hash(client):
     """The stored password is a Werkzeug hash, not the plain password."""
-    signup(client, email="hash.check@example.com", password="longpassword")
+    create_account(client, "hash.check@example.com", password="longpassword")
     with sqlite3.connect(margivelle.app.config["DATABASE_FILENAME"]) as connection:
         (password_hash,) = connection.execute(
             "SELECT password_hash FROM users WHERE email = ?",

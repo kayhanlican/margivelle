@@ -420,6 +420,9 @@ def test_migration_preserves_existing_data(tmp_path):
         "SELECT user_id, email, role, school_id, password_hash FROM users ORDER BY 1"
     ).fetchall()
     before_classes = connection.execute("SELECT COUNT(*) FROM classes").fetchone()
+    periods = connection.execute(
+        "SELECT class_id, period FROM classes WHERE period IS NOT NULL ORDER BY 1"
+    ).fetchall()
     apply_migrations(connection)
     connection.execute("PRAGMA foreign_keys = ON")
     after_users = connection.execute(
@@ -431,6 +434,16 @@ def test_migration_preserves_existing_data(tmp_path):
     )
     assert connection.execute("PRAGMA user_version").fetchone()[0] == len(MIGRATIONS)
     assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+    # A class's old period becomes its period every weekday.
+    assert periods
+    assert (
+        connection.execute(
+            "SELECT class_id, MIN(period) FROM class_meetings "
+            "GROUP BY class_id HAVING COUNT(*) = 5 AND MIN(period) = MAX(period) "
+            "ORDER BY 1"
+        ).fetchall()
+        == periods
+    )
     # Defaults for the new columns, and teachers may now lack a school.
     assert connection.execute(
         "SELECT DISTINCT theme, show_photo, failed_login_attempts FROM users"

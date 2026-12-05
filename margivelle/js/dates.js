@@ -13,6 +13,17 @@ export function formatDate(value) {
   });
 }
 
+// "2026-12-04" -> "Friday, December 4"
+export function formatLongDate(value) {
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+}
+
 // "2026-11-18T14:00:00Z" -> "Nov 18, 2026, 9:00 AM EST"
 export function formatDateTime(value) {
   if (!value) return "—";

@@ -1,9 +1,9 @@
 """REST API for the content a teacher edits inside a class.
 
-Lesson plans, classroom notes, and students (seating charts are in
-seating.py).  Every route is for the owning teacher only (get_owned_class);
-anyone else gets 404.  The list_* functions are also used by the class
-detail route.
+Lesson plans, classroom notes, and students with their support needs and
+notes (seating charts are in seating.py).  Every route is for the owning
+teacher only (get_owned_class); anyone else gets 404.  The list_* functions
+are also used by the class detail route.
 """
 
 import flask
@@ -15,6 +15,7 @@ from margivelle.api.common import (
     NAME_MAX_LENGTH,
     TITLE_MAX_LENGTH,
     clean_date,
+    clean_optional_text,
     clean_text,
     read_json,
     to_api_datetime,
@@ -236,24 +237,78 @@ def delete_note(class_uuid, note_id):
 # ---------------------------------------------------------------------------
 
 
+# Kinds of support a student may need, in display order.  The labels match
+# SUPPORT_NEEDS in js/pages/classroom/students.js.
+SUPPORT_NEEDS = {
+    "plan": "IEP or 504 plan",
+    "medical": "Medical or allergy",
+    "behavior": "Behavior support",
+    "language": "English learner",
+    "learning": "Learning support",
+}
+STUDENT_FIELDS = ("fullname", "support_needs", "support_note", "note")
+
+
+def student_json(row):
+    """Return a student row with support_needs as a list."""
+    student = dict(row)
+    stored = student["support_needs"]
+    student["support_needs"] = [
+        need for need in SUPPORT_NEEDS if need in stored.split(",")
+    ]
+    return student
+
+
+def clean_support_needs(value):
+    """Return the needs as stored text, in display order; reject unknown ones."""
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        flask.abort(400, description="support_needs must be a list of strings.")
+    unknown = set(value) - set(SUPPORT_NEEDS)
+    if unknown:
+        flask.abort(
+            400,
+            description=(
+                "support_needs may only contain " + ", ".join(SUPPORT_NEEDS) + "."
+            ),
+        )
+    return ",".join(need for need in SUPPORT_NEEDS if need in value)
+
+
+def clean_student_fields(data):
+    """Validate the student fields present in data."""
+    cleaned = {}
+    if "fullname" in data:
+        cleaned["fullname"] = clean_text(data["fullname"], "fullname", NAME_MAX_LENGTH)
+    if "support_needs" in data:
+        cleaned["support_needs"] = clean_support_needs(data["support_needs"])
+    for field in ("support_note", "note"):
+        if field in data:
+            cleaned[field] = clean_optional_text(data[field], field, CONTENT_MAX_LENGTH)
+    return cleaned
+
+
+STUDENT_COLUMNS = "student_id, fullname, support_needs, support_note, note"
+
+
 def list_students(connection, class_id):
-    """Return a class's roster, by name."""
-    return connection.execute(
-        """
-        SELECT student_id, fullname
+    """Return a class's roster, by name, with each student's needs and notes."""
+    rows = connection.execute(
+        f"""
+        SELECT {STUDENT_COLUMNS}
         FROM students
         WHERE class_id = ?
         ORDER BY fullname, student_id
         """,
         (class_id,),
     ).fetchall()
+    return [student_json(row) for row in rows]
 
 
 def get_student(connection, class_id, student_id):
     """Return a student on this class's roster, or abort 404."""
     student = connection.execute(
-        """
-        SELECT student_id, fullname
+        f"""
+        SELECT {STUDENT_COLUMNS}
         FROM students
         WHERE student_id = ? AND class_id = ?
         """,
@@ -266,37 +321,55 @@ def get_student(connection, class_id, student_id):
 
 @margivelle.app.route("/api/v1/classes/<uuid:class_uuid>/students", methods=["POST"])
 def create_student(class_uuid):
-    """Add a new student to an owned class's roster."""
+    """Add a new student, with any needs and notes, to an owned class."""
     classroom = owned_class_from_request(class_uuid)
-    data = read_json(("fullname",), ("fullname",))
-    fullname = clean_text(data["fullname"], "fullname", NAME_MAX_LENGTH)
+    data = clean_student_fields(read_json(STUDENT_FIELDS, ("fullname",)))
     connection = margivelle.model.get_db()
     with connection:
         cursor = connection.execute(
-            "INSERT INTO students (class_id, fullname) VALUES (?, ?)",
-            (classroom["class_id"], fullname),
+            """
+            INSERT INTO students
+                (class_id, fullname, support_needs, support_note, note)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                classroom["class_id"],
+                data["fullname"],
+                data.get("support_needs", ""),
+                data.get("support_note"),
+                data.get("note"),
+            ),
         )
-    student = {"student_id": cursor.lastrowid, "fullname": fullname}
-    return flask.jsonify(student), 201
+    student = get_student(connection, classroom["class_id"], cursor.lastrowid)
+    return flask.jsonify(student_json(student)), 201
 
 
 @margivelle.app.route(
     "/api/v1/classes/<uuid:class_uuid>/students/<int:student_id>", methods=["PATCH"]
 )
 def update_student(class_uuid, student_id):
-    """Rename a student.  Students belong to one class, so only it changes."""
+    """Change a student's name, needs, or notes.  Only this class changes."""
     classroom = owned_class_from_request(class_uuid)
     connection = margivelle.model.get_db()
-    get_student(connection, classroom["class_id"], student_id)
-    data = read_json(("fullname",), ("fullname",))
-    fullname = clean_text(data["fullname"], "fullname", NAME_MAX_LENGTH)
+    student = dict(get_student(connection, classroom["class_id"], student_id))
+    student.update(clean_student_fields(read_json(STUDENT_FIELDS)))
     with connection:
         connection.execute(
-            "UPDATE students SET fullname = ? WHERE student_id = ?",
-            (fullname, student_id),
+            """
+            UPDATE students
+            SET fullname = ?, support_needs = ?, support_note = ?, note = ?
+            WHERE student_id = ?
+            """,
+            (
+                student["fullname"],
+                student["support_needs"],
+                student["support_note"],
+                student["note"],
+                student_id,
+            ),
         )
-    student = {"student_id": student_id, "fullname": fullname}
-    return flask.jsonify(student), 200
+    student = get_student(connection, classroom["class_id"], student_id)
+    return flask.jsonify(student_json(student)), 200
 
 
 @margivelle.app.route(
