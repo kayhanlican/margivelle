@@ -357,6 +357,19 @@ def list_access_codes():
     return flask.jsonify(codes_json(connection, codes, for_teacher)), 200
 
 
+def address_refused(error):
+    """True if the mail server permanently rejected the recipient.
+
+    Covers a refused RCPT and a 5xx reply to the message itself, which is how
+    the mail service turns down addresses it won't deliver to (for example
+    placeholder domains like example.com).  Server, login, and network
+    problems are not the address's fault.
+    """
+    if isinstance(error, smtplib.SMTPRecipientsRefused):
+        return True
+    return isinstance(error, smtplib.SMTPDataError) and 500 <= error.smtp_code < 600
+
+
 @margivelle.app.route(
     "/api/v1/access-codes/<int:access_code_id>/share", methods=["POST"]
 )
@@ -384,8 +397,17 @@ def share_access_code(access_code_id):
             code["starts_at"],
             code["ends_at"],
         )
-    except (smtplib.SMTPException, OSError):
+    except (smtplib.SMTPException, OSError) as error:
         margivelle.app.logger.exception("Sending access code email failed")
+        if address_refused(error):
+            flask.abort(
+                422,
+                description=(
+                    "Our email service refused this address, so nothing was "
+                    "sent. Check that it's a real inbox, or copy the code and "
+                    "send it yourself."
+                ),
+            )
         flask.abort(
             502,
             description=(

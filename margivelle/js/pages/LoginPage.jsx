@@ -103,9 +103,9 @@ export default function LoginPage() {
           </button>
         </form>
         <p className="auth-alt">
-          Substitute teacher? <Link to="/signup">Create an account</Link>
+          Substitute or teacher? <Link to="/signup">Create an account</Link>
           <br />
-          Teacher? <Link to="/request-account">Request access</Link>
+          School administrator? <Link to="/support">Contact us</Link>
           <br />
           Need help? <Link to="/support">Contact support</Link>
         </p>

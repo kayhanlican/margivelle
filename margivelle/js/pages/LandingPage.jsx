@@ -86,15 +86,15 @@ const STEPS = [
 const ROLES = [
   {
     name: "Teachers",
-    text: "Manage your classes and content, generate access codes, and revoke them at any time.",
+    text: "Sign up, join your school once an administrator approves you, then manage your classes and create or revoke access codes.",
   },
   {
     name: "Substitutes",
-    text: "Create an account, redeem codes, and read the classrooms shared with you, read-only.",
+    text: "Sign up, redeem codes, and read the classrooms shared with you, read-only.",
   },
   {
     name: "Administrators",
-    text: "See your school's class directory. Classroom content stays private to each teacher.",
+    text: "Set up with us for your school. Approve your teachers and see the class directory; classroom content stays private to each teacher.",
   },
 ];
 
@@ -112,7 +112,7 @@ const QUESTIONS = [
   {
     question: "How do I get an account?",
     answer:
-      "Substitute teachers sign up with an email and password. Teacher and administrator accounts are set up by the school.",
+      "Substitutes and teachers sign up with an email and password. Teachers then ask to join their school, and one of its administrators approves them. Administrator accounts are set up by us when a school starts using Margivelle, so contact us to get started.",
   },
   {
     question: "Can someone else use a code I emailed?",
@@ -233,14 +233,15 @@ export default function LandingPage() {
           </p>
           <div className="button-row hero-actions">
             <Link className="btn btn--primary btn--lg" to="/signup">
-              Sign up as a substitute
+              Create an account
             </Link>
             <Link className="btn btn--secondary btn--lg" to="/login">
               Log in
             </Link>
           </div>
           <p className="hero-footnote">
-            Teacher? <Link to="/request-account">Request access</Link>
+            For substitutes and teachers. School administrator?{" "}
+            <Link to="/support">Contact us</Link>
           </p>
         </div>
 
@@ -326,6 +327,9 @@ export default function LandingPage() {
               </div>
             ))}
           </dl>
+          <Link className="btn btn--secondary" to="/signup?role=teacher">
+            Create a teacher account <ArrowRight size={15} />
+          </Link>
         </div>
         <TeacherPreview />
       </section>
@@ -425,7 +429,7 @@ export default function LandingPage() {
               Log in <ArrowRight size={16} />
             </Link>
             <Link className="btn btn--secondary btn--lg" to="/signup">
-              Create a substitute account
+              Create an account
             </Link>
           </div>
         </div>

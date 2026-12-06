@@ -113,11 +113,16 @@ svg {
     text-underline-offset: 3px;
 }
 
+/* ...except controls and whole rows or blocks that are links (a class
+   list, the schedule), where an underline under every line is noise; they
+   are already set apart by their borders and backgrounds. */
 :root[data-contrast="high"] .btn,
 :root[data-contrast="high"] .brand,
 :root[data-contrast="high"] .nav-link,
 :root[data-contrast="high"] .settings-nav-link,
-:root[data-contrast="high"] .menu-item {
+:root[data-contrast="high"] .menu-item,
+:root[data-contrast="high"] .ledger-link,
+:root[data-contrast="high"] .calendar-class {
     text-decoration: none;
 }
 

@@ -227,6 +227,24 @@ def test_share_failure_changes_nothing(client, class_uuid, monkeypatch):
     assert recipient is None
 
 
+def test_share_refused_address(client, class_uuid, monkeypatch):
+    """An address the mail service rejects returns 422 and saves nothing."""
+
+    def refuse(*_args):
+        raise smtplib.SMTPDataError(550, b"Invalid `to` field")
+
+    monkeypatch.setattr(margivelle.mail, "send_access_code_email", refuse)
+    access_code_id = generate(client, [class_uuid]).get_json()["access_code_id"]
+    response = share(client, access_code_id)
+    assert response.status_code == 422
+    assert "refused this address" in response.get_json()["message"]
+    recipient = query_one(
+        "SELECT recipient_email FROM access_codes WHERE access_code_id = ?",
+        (access_code_id,),
+    )[0]
+    assert recipient is None
+
+
 def test_code_redeemed_during_send(client, class_uuid, monkeypatch):
     """If the code is used while the email is sent, Share returns 409."""
     access_code_id = generate(client, [class_uuid]).get_json()["access_code_id"]

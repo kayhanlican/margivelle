@@ -12,15 +12,21 @@ import SettingsGroup from "./SettingsGroup.jsx";
 const PHOTO_TYPES = "image/png,image/jpeg,image/webp";
 const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 
+// How each role's role and school were set; neither is changed here.
+const ACCOUNT_NOTE = {
+  substitute: "You chose your role when you signed up.",
+  teacher:
+    "You chose your role when you signed up. Your school's administrators confirm your school.",
+  admin:
+    "Your administrator account was set up with Margivelle for your school.",
+};
+
 export default function ProfileSettings({ user, onUserChange }) {
   return (
     <>
       <PhotoForm user={user} onUserChange={onUserChange} />
       <NameForm user={user} onUserChange={onUserChange} />
-      <SettingsGroup
-        title="Account"
-        description="Your role and school are set by your school, not here."
-      >
+      <SettingsGroup title="Account" description={ACCOUNT_NOTE[user.role]}>
         <dl className="summary">
           <div>
             <dt>Email</dt>

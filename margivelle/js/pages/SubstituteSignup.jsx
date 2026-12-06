@@ -201,6 +201,8 @@ export default function SubstituteSignup() {
         </form>
         <p className="auth-alt">
           Already have an account? <Link to="/login">Log in</Link>
+          <br />
+          School administrator? <Link to="/support">Contact us</Link>
         </p>
       </div>
     </AuthLayout>
