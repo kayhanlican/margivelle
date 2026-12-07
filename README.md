@@ -112,7 +112,8 @@ margivelle/
 tests/                pytest suites and Cypress end-to-end specs
 ```
 
-[`proposal.md`](proposal.md) records the architecture and the reasoning behind it.
+[`API.md`](API.md) documents every endpoint of the JSON API: authentication, roles,
+errors, request fields, and response objects. [`proposal.md`](proposal.md) records the architecture and the reasoning behind it.
 
 ## Development
 
