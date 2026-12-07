@@ -10,11 +10,11 @@
 ![Flask 3](https://img.shields.io/badge/Flask-3-1f5a4c?logo=flask&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-1f5a4c?logo=react&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-3-1f5a4c?logo=sqlite&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-327%20pytest%20·%2030%20Cypress-1f5a4c)
+![Tests](https://img.shields.io/badge/tests-327%20pytest%20%7C%2030%20Cypress-1f5a4c?logo=pytest&logoColor=white)
 
 **[margivelle.com](https://margivelle.com)** · [Quick start](#quick-start) · [Take the tour](#take-the-tour) · [Features](#features) · [Architecture](#architecture) · [API](API.md) · [Testing](#testing) · [Deployment](#deployment)
 
-<img src=".github/assets/landing.png" alt="Margivelle landing page" width="900">
+<img src=".github/assets/landing.png" alt="Margivelle landing page in dark mode" width="900">
 
 </div>
 
